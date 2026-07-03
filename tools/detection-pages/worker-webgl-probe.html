@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>intent-base F-008 probe — worker navigator + WebGL</title>
+  <style>
+    body { font: 13px/1.5 ui-monospace, Consolas, monospace; margin: 16px; }
+    h2 { margin: 18px 0 6px; font-size: 14px; }
+    table { border-collapse: collapse; }
+    td { border: 1px solid #ccc; padding: 3px 8px; vertical-align: top; }
+    td:first-child { color: #555; white-space: nowrap; }
+    .val { max-width: 720px; word-break: break-all; }
+    .ok { color: #0a0; }
+    .warn { color: #c00; }
+    #note { color: #555; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <h1>F-008 probe</h1>
+  <p id="note">Compare a persona launch against a stock launch. On a persona
+    launch the <b>main</b> and <b>worker</b> rows must be identical to each other
+    and to the persona (UA / platform / WebGL GPU), and must differ from stock.</p>
+
+  <h2>Main thread (window)</h2>
+  <table id="main"></table>
+
+  <h2>Dedicated worker</h2>
+  <table id="worker"></table>
+
+  <h2>Worker WebGL (OffscreenCanvas)</h2>
+  <table id="workergl"></table>
+
+  <h2>Shared worker (separate renderer process — F-008c)</h2>
+  <table id="shared"></table>
+
+  <h2>Service worker (separate renderer process — F-008c)</h2>
+  <table id="service"></table>
+
+  <script>
+    // Shared collector, stringified and reused inside the worker so both scopes
+    // measure exactly the same fields.
+    function collectNavigator(scope) {
+      const out = {
+        userAgent: scope.navigator.userAgent,
+        platform: scope.navigator.platform,
+        uaDataPlatform:
+          scope.navigator.userAgentData && scope.navigator.userAgentData.platform,
+        hardwareConcurrency: scope.navigator.hardwareConcurrency,
+        deviceMemory: scope.navigator.deviceMemory,
+        languages: (scope.navigator.languages || []).join(","),
+      };
+      return out;
+    }
+
+    function collectWebGL(gl) {
+      if (!gl) return { error: "no webgl context" };
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      return {
+        vendor: gl.getParameter(gl.VENDOR),
+        renderer: gl.getParameter(gl.RENDERER),
+        unmaskedVendor: ext
+          ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)
+          : "(no debug ext)",
+        unmaskedRenderer: ext
+          ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+          : "(no debug ext)",
+      };
+    }
+
+    function render(tableId, obj) {
+      const t = document.getElementById(tableId);
+      t.innerHTML = "";
+      for (const [k, v] of Object.entries(obj)) {
+        const tr = document.createElement("tr");
+        const td1 = document.createElement("td");
+        td1.textContent = k;
+        const td2 = document.createElement("td");
+        td2.className = "val";
+        td2.textContent = String(v);
+        tr.append(td1, td2);
+        t.appendChild(tr);
+      }
+    }
+
+    // Main thread.
+    render("main", collectNavigator(self));
+    const canvas = document.createElement("canvas");
+    const gl =
+      canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+    render("workergl", { "(main-thread webgl below in worker table)": "" });
+    const mainGl = collectWebGL(gl);
+    const mainTable = document.getElementById("main");
+    for (const [k, v] of Object.entries(mainGl)) {
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td");
+      td1.textContent = "webgl." + k;
+      const td2 = document.createElement("td");
+      td2.className = "val";
+      td2.textContent = String(v);
+      tr.append(td1, td2);
+      mainTable.appendChild(tr);
+    }
+
+    // Dedicated worker built from a Blob so this stays a single file.
+    const workerSrc = `
+      ${collectNavigator.toString()}
+      ${collectWebGL.toString()}
+      const nav = collectNavigator(self);
+      let glData = { error: "OffscreenCanvas unavailable" };
+      try {
+        const off = new OffscreenCanvas(64, 64);
+        const gl = off.getContext("webgl") || off.getContext("experimental-webgl");
+        glData = collectWebGL(gl);
+      } catch (e) {
+        glData = { error: String(e) };
+      }
+      self.postMessage({ nav, glData });
+    `;
+    const blob = new Blob([workerSrc], { type: "text/javascript" });
+    const w = new Worker(URL.createObjectURL(blob));
+    w.onmessage = (ev) => {
+      render("worker", ev.data.nav);
+      render("workergl", ev.data.glData);
+    };
+
+    // Shared worker — runs in its OWN renderer process (no WebView), so this
+    // exercises the F-008c hook in dedicated_or_shared_worker_global_scope_context_impl.
+    // Requires an http(s) origin; over file:// SharedWorker is disabled.
+    try {
+      const sharedSrc = `
+        ${collectNavigator.toString()}
+        self.onconnect = (e) => {
+          const port = e.ports[0];
+          port.postMessage({ nav: collectNavigator(self) });
+        };
+      `;
+      const sblob = new Blob([sharedSrc], { type: "text/javascript" });
+      const sw = new SharedWorker(URL.createObjectURL(sblob));
+      sw.port.onmessage = (ev) => render("shared", ev.data.nav);
+      sw.port.start();
+    } catch (e) {
+      render("shared", { error: String(e) + " (needs http origin)" });
+    }
+
+    // Service worker — also a separate renderer process; exercises the F-008c
+    // hook in web_service_worker_fetch_context_impl. Needs a secure context
+    // (http://localhost or https) and a real same-origin script URL (companion
+    // file worker-nav-probe-sw.js; service workers cannot be blob: URLs).
+    (async () => {
+      if (!("serviceWorker" in navigator)) {
+        render("service", { error: "serviceWorker unavailable (insecure origin?)" });
+        return;
+      }
+      try {
+        const reg = await navigator.serviceWorker.register("./worker-nav-probe-sw.js");
+        const worker = reg.installing || reg.waiting || reg.active ||
+          (await navigator.serviceWorker.ready).active;
+        const nav = await new Promise((resolve, reject) => {
+          const ch = new MessageChannel();
+          ch.port1.onmessage = (ev) => resolve(ev.data.nav);
+          setTimeout(() => reject(new Error("service worker timeout")), 5000);
+          worker.postMessage({ cmd: "collect" }, [ch.port2]);
+        });
+        render("service", nav);
+      } catch (e) {
+        render("service", { error: String(e) });
+      }
+    })();
+  </script>
+</body>
+</html>

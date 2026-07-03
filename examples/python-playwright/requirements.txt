@@ -1,0 +1,4 @@
+# intent-base Python SDK (local workspace package) with the Playwright extra.
+# Installs `intent_base` plus Playwright. After installing, run:
+#   playwright install chromium
+-e ../../sdks/python[playwright]

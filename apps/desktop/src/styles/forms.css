@@ -1,0 +1,58 @@
+/* Form sections, toolbars and inline controls layered on the base form styles. */
+
+.form__section {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.form__legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  padding: 0 6px;
+}
+
+.form__inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.form__inline-check input {
+  width: 15px;
+  height: 15px;
+}
+
+.form__actions--wrap {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+/* Page toolbar (search + filters + actions) */
+.page__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toolbar__search {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+.toolbar__select {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.toolbar__spacer {
+  flex: 1 1 auto;
+}

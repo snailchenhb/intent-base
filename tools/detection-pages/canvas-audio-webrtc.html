@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>intent-base · canvas / audio / webrtc check (stage 7)</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        line-height: 1.5;
+        background: #0b0e14;
+        color: #d8dee9;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      p.note {
+        margin: 0 0 16px;
+        color: #8a93a6;
+        font-size: 12px;
+        max-width: 920px;
+      }
+      button {
+        font: inherit;
+        background: #1c2230;
+        color: #d8dee9;
+        border: 1px solid #2b3346;
+        border-radius: 6px;
+        padding: 6px 14px;
+        cursor: pointer;
+        margin: 0 8px 16px 0;
+      }
+      button:hover {
+        background: #252d40;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        max-width: 920px;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 12px;
+        border-bottom: 1px solid #1c2230;
+        vertical-align: top;
+      }
+      th {
+        color: #8a93a6;
+        font-weight: 600;
+        width: 320px;
+      }
+      td {
+        word-break: break-word;
+        white-space: pre-wrap;
+      }
+      tr:hover td {
+        background: #11151f;
+      }
+      .group td {
+        color: #6f7787;
+        background: #0e121b;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .ok {
+        color: #8fd98f;
+      }
+      .bad {
+        color: #ff6b6b;
+      }
+      canvas {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>intent-base · canvas / audio / webrtc check</h1>
+    <p class="note">
+      Local stage 7 verification page only. Click "Run twice" to confirm the
+      canvas / audio hashes are stable within a session, restart the same
+      Profile to confirm they persist, and start a second Profile to confirm
+      they differ. The WebRTC row must report no private / loopback /
+      link-local IP. Not part of the product UI.
+    </p>
+    <div>
+      <button id="run">Run twice</button>
+      <button id="rerun">Run once more (append)</button>
+    </div>
+    <table id="out">
+      <tbody></tbody>
+    </table>
+    <canvas id="scratch" width="300" height="150"></canvas>
+
+    <script>
+      const rows = [];
+      let runCount = 0;
+
+      function add(label, value, cls) {
+        rows.push({ label, value, cls });
+      }
+      function group(label) {
+        rows.push({ group: true, label });
+      }
+
+      async function sha256Hex(buffer) {
+        const view =
+          buffer instanceof ArrayBuffer ? buffer : buffer.buffer ?? buffer;
+        const digest = await crypto.subtle.digest("SHA-256", view);
+        return [...new Uint8Array(digest)]
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      function drawSampleScene(ctx) {
+        ctx.clearRect(0, 0, 300, 150);
+        ctx.textBaseline = "top";
+        ctx.font = "16px Arial";
+        ctx.fillStyle = "#069";
+        ctx.fillText("intent-base canvas", 8, 8);
+        ctx.fillStyle = "rgba(120, 80, 200, 0.8)";
+        ctx.fillRect(20, 40, 180, 60);
+        ctx.strokeStyle = "#f0a";
+        ctx.beginPath();
+        ctx.arc(230, 80, 40, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      async function canvasHashes() {
+        const canvas = document.getElementById("scratch");
+        const ctx = canvas.getContext("2d", { willReadFrequently: false });
+        drawSampleScene(ctx);
+
+        const imageData = ctx.getImageData(0, 0, 300, 150).data;
+        const imageDataHash = await sha256Hex(imageData);
+        const dataUrlHash = await sha256Hex(
+          new TextEncoder().encode(canvas.toDataURL("image/png")),
+        );
+        const blob = await new Promise((resolve) =>
+          canvas.toBlob(resolve, "image/png"),
+        );
+        const blobHash = await sha256Hex(await blob.arrayBuffer());
+        return { imageDataHash, dataUrlHash, blobHash };
+      }
+
+      async function audioHashes() {
+        const context = new OfflineAudioContext(1, 44100, 44100);
+        const oscillator = context.createOscillator();
+        const compressor = context.createDynamicsCompressor();
+        const analyser = context.createAnalyser();
+        oscillator.type = "triangle";
+        oscillator.frequency.value = 1000;
+        oscillator.connect(compressor);
+        compressor.connect(analyser);
+        analyser.connect(context.destination);
+        oscillator.start(0);
+        const rendered = await context.startRendering();
+
+        const channel = rendered.getChannelData(0);
+        const channelHash = await sha256Hex(channel.slice().buffer);
+
+        const copied = new Float32Array(2048);
+        rendered.copyFromChannel(copied, 0);
+        const copyHash = await sha256Hex(copied.slice().buffer);
+
+        const freq = new Float32Array(analyser.frequencyBinCount);
+        analyser.getFloatFrequencyData(freq);
+        const analyserHash = await sha256Hex(freq.slice().buffer);
+
+        return { channelHash, copyHash, analyserHash };
+      }
+
+      function isPrivateIp(token) {
+        const v4 = token.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+        if (v4) {
+          const o = v4.slice(1).map(Number);
+          if (o.some((n) => n > 255)) return false;
+          if (o[0] === 10 || o[0] === 127) return true;
+          if (o[0] === 172 && o[1] >= 16 && o[1] <= 31) return true;
+          if (o[0] === 192 && o[1] === 168) return true;
+          if (o[0] === 169 && o[1] === 254) return true;
+          return false;
+        }
+        if (token.includes(":")) {
+          const t = token.toLowerCase();
+          if (t === "::1") return true;
+          if (/^fe[89ab]/.test(t)) return true;
+          if (/^f[cd]/.test(t)) return true;
+        }
+        return false;
+      }
+
+      function candidateLeaksPrivateIp(candidate) {
+        return candidate.split(/\s+/).some(isPrivateIp);
+      }
+
+      async function webrtcCandidates() {
+        const pc = new RTCPeerConnection({ iceServers: [] });
+        pc.createDataChannel("probe");
+        const candidates = [];
+        const done = new Promise((resolve) => {
+          pc.onicecandidate = (e) => {
+            if (e.candidate) candidates.push(e.candidate.candidate);
+            else resolve();
+          };
+        });
+        await pc.setLocalDescription(await pc.createOffer());
+        await Promise.race([
+          done,
+          new Promise((r) => setTimeout(r, 3000)),
+        ]);
+        pc.close();
+        return candidates;
+      }
+
+      async function runOnce() {
+        runCount += 1;
+        const tag = "run " + runCount;
+
+        group("canvas · " + tag);
+        try {
+          const c = await canvasHashes();
+          add("getImageData() sha-256", c.imageDataHash);
+          add("toDataURL() sha-256", c.dataUrlHash);
+          add("toBlob() sha-256", c.blobHash);
+        } catch (e) {
+          add("canvas", "error: " + e, "bad");
+        }
+
+        group("audio · " + tag);
+        try {
+          const a = await audioHashes();
+          add("getChannelData() sha-256", a.channelHash);
+          add("copyFromChannel() sha-256", a.copyHash);
+          add("AnalyserNode float freq sha-256", a.analyserHash);
+        } catch (e) {
+          add("audio", "error: " + e, "bad");
+        }
+
+        group("webrtc · " + tag);
+        try {
+          const candidates = await webrtcCandidates();
+          const leaks = candidates.filter(candidateLeaksPrivateIp);
+          add("candidate count", candidates.length);
+          add(
+            "private / loopback / link-local IP leaked",
+            leaks.length === 0 ? "no" : "YES: " + leaks.join("\n"),
+            leaks.length === 0 ? "ok" : "bad",
+          );
+          if (candidates.length) {
+            add("candidates", candidates.join("\n"));
+          }
+        } catch (e) {
+          add("webrtc", "error: " + e, "bad");
+        }
+
+        render();
+      }
+
+      async function runTwice() {
+        rows.length = 0;
+        runCount = 0;
+        await runOnce();
+        await runOnce();
+        group("stability");
+        compareRun();
+        render();
+      }
+
+      // Flags whether the two most recent runs of each hash row matched.
+      function compareRun() {
+        const byLabel = {};
+        for (const row of rows) {
+          if (row.group || !String(row.label).includes("sha-256")) continue;
+          (byLabel[row.label] ||= []).push(row.value);
+        }
+        for (const [label, values] of Object.entries(byLabel)) {
+          if (values.length < 2) continue;
+          const stable = values.every((v) => v === values[0]);
+          add(
+            label + " stable across runs",
+            stable ? "yes" : "NO",
+            stable ? "ok" : "bad",
+          );
+        }
+      }
+
+      function render() {
+        const tbody = document.querySelector("#out tbody");
+        tbody.replaceChildren();
+        for (const row of rows) {
+          const tr = document.createElement("tr");
+          if (row.group) {
+            tr.className = "group";
+            const td = document.createElement("td");
+            td.colSpan = 2;
+            td.textContent = row.label;
+            tr.append(td);
+          } else {
+            const th = document.createElement("th");
+            th.textContent = row.label;
+            const td = document.createElement("td");
+            td.textContent = String(row.value);
+            if (row.cls) td.className = row.cls;
+            tr.append(th, td);
+          }
+          tbody.append(tr);
+        }
+      }
+
+      // Audio hashes for the structured collector, including the four
+      // AnalyserNode read paths the runner records.
+      async function collectAudioHashes() {
+        const context = new OfflineAudioContext(1, 44100, 44100);
+        const oscillator = context.createOscillator();
+        const compressor = context.createDynamicsCompressor();
+        const analyser = context.createAnalyser();
+        oscillator.type = "triangle";
+        oscillator.frequency.value = 1000;
+        oscillator.connect(compressor);
+        compressor.connect(analyser);
+        analyser.connect(context.destination);
+        oscillator.start(0);
+        const rendered = await context.startRendering();
+
+        const channel = rendered.getChannelData(0);
+        const channelHash = await sha256Hex(channel.slice().buffer);
+
+        const floatFreq = new Float32Array(analyser.frequencyBinCount);
+        analyser.getFloatFrequencyData(floatFreq);
+        const byteFreq = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(byteFreq);
+        const floatTime = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(floatTime);
+        const byteTime = new Uint8Array(analyser.fftSize);
+        analyser.getByteTimeDomainData(byteTime);
+
+        return {
+          channelHash,
+          analyserFloatFrequencyHash: await sha256Hex(floatFreq.slice().buffer),
+          analyserByteFrequencyHash: await sha256Hex(byteFreq.slice().buffer),
+          analyserFloatTimeDomainHash: await sha256Hex(floatTime.slice().buffer),
+          analyserByteTimeDomainHash: await sha256Hex(byteTime.slice().buffer),
+        };
+      }
+
+      // Structured collector consumed by the detection-runner. Returns a stable
+      // JSON object of canvas / audio hashes plus the WebRTC candidate leak.
+      window.__intentBaseCollect = async () => {
+        const canvas = await canvasHashes();
+        const audio = await collectAudioHashes();
+        const candidates = await webrtcCandidates();
+        return {
+          canvas,
+          audio,
+          webrtc: {
+            candidates,
+            localIpLeak: candidates.some(candidateLeaksPrivateIp),
+          },
+        };
+      };
+
+      document.getElementById("run").addEventListener("click", runTwice);
+      document.getElementById("rerun").addEventListener("click", runOnce);
+      runTwice();
+    </script>
+  </body>
+</html>

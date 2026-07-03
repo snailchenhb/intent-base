@@ -1,0 +1,5 @@
+packages:
+  - "apps/desktop"
+  - "sdks/node"
+  - "tools/detection-runner"
+  - "examples/node-puppeteer"

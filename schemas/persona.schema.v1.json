@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://intent-base.local/schemas/persona.schema.v1.json",
+  "title": "IntentBasePersonaV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "seed",
+    "ua",
+    "uaMetadata",
+    "acceptLanguage",
+    "languages",
+    "timezoneId",
+    "screen",
+    "hardwareConcurrency",
+    "deviceMemory",
+    "canvasNoiseSeed",
+    "audioNoiseSeed",
+    "webrtcPolicy"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "seed": { "type": "string", "minLength": 1 },
+    "ua": { "type": "string", "minLength": 1 },
+    "uaMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform",
+        "platformVersion",
+        "architecture",
+        "bitness",
+        "mobile",
+        "brands",
+        "fullVersionList"
+      ],
+      "properties": {
+        "platform": { "type": "string", "minLength": 1 },
+        "platformVersion": { "type": "string", "minLength": 1 },
+        "architecture": { "type": "string" },
+        "bitness": { "type": "string" },
+        "mobile": { "type": "boolean" },
+        "brands": { "$ref": "#/$defs/brandList" },
+        "fullVersionList": { "$ref": "#/$defs/brandList" }
+      }
+    },
+    "acceptLanguage": { "type": "string", "minLength": 1 },
+    "languages": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "timezoneId": { "type": "string", "minLength": 1 },
+    "screen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "deviceScaleFactor"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 800 },
+        "height": { "type": "integer", "minimum": 600 },
+        "deviceScaleFactor": { "type": "number", "minimum": 1 }
+      }
+    },
+    "hardwareConcurrency": { "type": "integer", "minimum": 2 },
+    "deviceMemory": { "type": "integer", "minimum": 2 },
+    "canvasNoiseSeed": { "type": "string", "minLength": 16 },
+    "audioNoiseSeed": { "type": "string", "minLength": 16 },
+    "webrtcPolicy": {
+      "type": "string",
+      "enum": ["disable_non_proxied_udp", "default_public_interface_only"]
+    }
+  },
+  "$defs": {
+    "brandList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["brand", "version"],
+        "properties": {
+          "brand": { "type": "string", "minLength": 1 },
+          "version": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

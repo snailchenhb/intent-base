@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "profileId": "profile_sample_123",
+  "runId": "2026-06-20T10-05-00-000Z",
+  "startedAt": "2026-06-20T10:05:00.000Z",
+  "finishedAt": "2026-06-20T10:05:07.200Z",
+  "serviceUrl": "http://127.0.0.1:17390",
+  "sdk": { "name": "@intent-base/detection-runner", "version": "0.1.0" },
+  "browser": {
+    "cdpEndpoint": "ws://127.0.0.1:9222/devtools/browser/REDACTED",
+    "pid": 22002,
+    "userDataPath": "C:/intent-base/runtime/profiles/profile_sample_123",
+    "browserLogPath": "C:/intent-base/runtime/profiles/profile_sample_123/browser.log"
+  },
+  "targets": [
+    {
+      "targetId": "basic",
+      "kind": "local",
+      "url": "file:///detection-pages/basic-fingerprint.html",
+      "finalUrl": "file:///detection-pages/basic-fingerprint.html",
+      "title": "basic-fingerprint",
+      "screenshotPath": "screenshots/basic.png",
+      "rawPath": "raw/basic.json",
+      "data": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "webdriver": false,
+        "languages": ["en-US", "en"],
+        "timezone": "America/New_York",
+        "hardwareConcurrency": 8,
+        "deviceMemory": 8,
+        "screen": { "width": 1920, "height": 1080, "dpr": 1 }
+      },
+      "console": [],
+      "errors": [],
+      "startedAt": "2026-06-20T10:05:00.500Z",
+      "finishedAt": "2026-06-20T10:05:02.600Z",
+      "durationMs": 2100
+    },
+    {
+      "targetId": "canvas-audio-webrtc",
+      "kind": "local",
+      "url": "file:///detection-pages/canvas-audio-webrtc.html",
+      "finalUrl": "file:///detection-pages/canvas-audio-webrtc.html",
+      "title": "canvas-audio-webrtc",
+      "screenshotPath": "screenshots/canvas-audio-webrtc.png",
+      "rawPath": "raw/canvas-audio-webrtc.json",
+      "data": {
+        "canvas": { "imageDataHash": "intent-canvas-a91e44" },
+        "audio": { "channelHash": "intent-audio-c84f10" },
+        "webrtc": { "localIpLeak": false, "candidates": [] }
+      },
+      "console": [],
+      "errors": [],
+      "startedAt": "2026-06-20T10:05:02.700Z",
+      "finishedAt": "2026-06-20T10:05:07.100Z",
+      "durationMs": 4400
+    }
+  ],
+  "summary": {
+    "webdriver": false,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "languages": ["en-US", "en"],
+    "timezone": "America/New_York",
+    "screen": { "width": 1920, "height": 1080, "dpr": 1 },
+    "hardwareConcurrency": 8,
+    "deviceMemory": 8,
+    "canvasHash": "intent-canvas-a91e44",
+    "audioHash": "intent-audio-c84f10",
+    "webrtcLocalIpLeak": false,
+    "errors": []
+  },
+  "artifacts": {
+    "rootDir": "reports/samples/2026-06-alpha-candidate-1/intent-base-profile",
+    "screenshots": ["screenshots/basic.png", "screenshots/canvas-audio-webrtc.png"],
+    "html": []
+  }
+}

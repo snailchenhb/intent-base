@@ -1,0 +1,24 @@
+{
+  "baseline": "plain-playwright",
+  "current": "profile_sample_123",
+  "changed": true,
+  "changes": [
+    { "path": "summary.webdriver", "before": true, "after": false },
+    {
+      "path": "summary.userAgent",
+      "before": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) HeadlessChrome/126.0.0.0 Safari/537.36",
+      "after": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    },
+    { "path": "summary.languages", "before": ["en-US"], "after": ["en-US", "en"] },
+    { "path": "summary.timezone", "before": "UTC", "after": "America/New_York" },
+    {
+      "path": "summary.screen",
+      "before": { "width": 800, "height": 600, "dpr": 1 },
+      "after": { "width": 1920, "height": 1080, "dpr": 1 }
+    },
+    { "path": "summary.hardwareConcurrency", "before": 16, "after": 8 },
+    { "path": "summary.canvasHash", "before": "plain-canvas-7f3a9c", "after": "intent-canvas-a91e44" },
+    { "path": "summary.audioHash", "before": "plain-audio-1b2c3d", "after": "intent-audio-c84f10" },
+    { "path": "summary.webrtcLocalIpLeak", "before": true, "after": false }
+  ]
+}

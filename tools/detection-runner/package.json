@@ -1,0 +1,52 @@
+{
+  "name": "@intent-base/detection-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/src/runner.js",
+  "types": "dist/src/runner.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/runner.d.ts",
+      "default": "./dist/src/runner.js"
+    },
+    "./pages": {
+      "types": "./dist/src/pages.d.ts",
+      "default": "./dist/src/pages.js"
+    },
+    "./diff": {
+      "types": "./dist/src/diff.d.ts",
+      "default": "./dist/src/diff.js"
+    },
+    "./report": {
+      "types": "./dist/src/report.d.ts",
+      "default": "./dist/src/report.js"
+    },
+    "./presets": {
+      "types": "./dist/src/presets/p0ExternalSites.d.ts",
+      "default": "./dist/src/presets/p0ExternalSites.js"
+    },
+    "./exporters/markdown": {
+      "types": "./dist/src/exporters/markdown.d.ts",
+      "default": "./dist/src/exporters/markdown.js"
+    }
+  },
+  "bin": {
+    "intent-detect": "dist/src/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "tsc -p tsconfig.json",
+    "test": "node --test dist/tests/*.test.js",
+    "start": "node dist/src/index.js"
+  },
+  "dependencies": {
+    "@intent-base/sdk": "workspace:*",
+    "playwright": "^1.45"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.4"
+  }
+}

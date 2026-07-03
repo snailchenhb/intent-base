@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "profileId": "plain-playwright",
+  "runId": "2026-06-20T10-00-00-000Z",
+  "startedAt": "2026-06-20T10:00:00.000Z",
+  "finishedAt": "2026-06-20T10:00:06.500Z",
+  "serviceUrl": "",
+  "sdk": { "name": "@intent-base/detection-runner", "version": "0.1.0" },
+  "browser": {
+    "cdpEndpoint": "",
+    "pid": 11001,
+    "userDataPath": "",
+    "browserLogPath": ""
+  },
+  "targets": [
+    {
+      "targetId": "basic",
+      "kind": "local",
+      "url": "file:///detection-pages/basic-fingerprint.html",
+      "finalUrl": "file:///detection-pages/basic-fingerprint.html",
+      "title": "basic-fingerprint",
+      "screenshotPath": "screenshots/basic.png",
+      "rawPath": "raw/basic.json",
+      "data": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) HeadlessChrome/126.0.0.0 Safari/537.36",
+        "webdriver": true,
+        "languages": ["en-US"],
+        "timezone": "UTC",
+        "hardwareConcurrency": 16,
+        "deviceMemory": 8,
+        "screen": { "width": 800, "height": 600, "dpr": 1 }
+      },
+      "console": [],
+      "errors": [],
+      "startedAt": "2026-06-20T10:00:00.500Z",
+      "finishedAt": "2026-06-20T10:00:02.500Z",
+      "durationMs": 2000
+    },
+    {
+      "targetId": "canvas-audio-webrtc",
+      "kind": "local",
+      "url": "file:///detection-pages/canvas-audio-webrtc.html",
+      "finalUrl": "file:///detection-pages/canvas-audio-webrtc.html",
+      "title": "canvas-audio-webrtc",
+      "screenshotPath": "screenshots/canvas-audio-webrtc.png",
+      "rawPath": "raw/canvas-audio-webrtc.json",
+      "data": {
+        "canvas": { "imageDataHash": "plain-canvas-7f3a9c" },
+        "audio": { "channelHash": "plain-audio-1b2c3d" },
+        "webrtc": { "localIpLeak": true, "candidates": ["192.168.1.24"] }
+      },
+      "console": [],
+      "errors": [],
+      "startedAt": "2026-06-20T10:00:02.600Z",
+      "finishedAt": "2026-06-20T10:00:06.400Z",
+      "durationMs": 3800
+    }
+  ],
+  "summary": {
+    "webdriver": true,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) HeadlessChrome/126.0.0.0 Safari/537.36",
+    "languages": ["en-US"],
+    "timezone": "UTC",
+    "screen": { "width": 800, "height": 600, "dpr": 1 },
+    "hardwareConcurrency": 16,
+    "deviceMemory": 8,
+    "canvasHash": "plain-canvas-7f3a9c",
+    "audioHash": "plain-audio-1b2c3d",
+    "webrtcLocalIpLeak": true,
+    "errors": []
+  },
+  "artifacts": {
+    "rootDir": "reports/samples/2026-06-alpha-candidate-1/plain-playwright",
+    "screenshots": ["screenshots/basic.png", "screenshots/canvas-audio-webrtc.png"],
+    "html": []
+  }
+}

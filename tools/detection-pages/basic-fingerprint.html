@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>intent-base · basic fingerprint check (stage 6)</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        line-height: 1.5;
+        background: #0b0e14;
+        color: #d8dee9;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      p.note {
+        margin: 0 0 20px;
+        color: #8a93a6;
+        font-size: 12px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        max-width: 920px;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 12px;
+        border-bottom: 1px solid #1c2230;
+        vertical-align: top;
+      }
+      th {
+        color: #8a93a6;
+        font-weight: 600;
+        width: 260px;
+      }
+      td {
+        word-break: break-word;
+        white-space: pre-wrap;
+      }
+      tr:hover td {
+        background: #11151f;
+      }
+      .group td {
+        color: #6f7787;
+        background: #0e121b;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>intent-base · basic fingerprint check</h1>
+    <p class="note">
+      Local stage 6 verification page only. Compare each value against the
+      Profile persona.json. Not part of the product UI.
+    </p>
+    <table id="out">
+      <tbody></tbody>
+    </table>
+
+    <script>
+      const rows = [];
+
+      function add(label, value) {
+        rows.push({ label, value });
+      }
+
+      function group(label) {
+        rows.push({ group: true, label });
+      }
+
+      function fmt(value) {
+        if (value === undefined) return "undefined";
+        if (value === null) return "null";
+        if (typeof value === "object") {
+          try {
+            return JSON.stringify(value, null, 2);
+          } catch (e) {
+            return String(value);
+          }
+        }
+        return String(value);
+      }
+
+      async function collect() {
+        group("automation");
+        add("navigator.webdriver", navigator.webdriver);
+
+        group("locale & timezone");
+        add("navigator.language", navigator.language);
+        add("navigator.languages", navigator.languages);
+        add(
+          "Intl timezone",
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+        );
+        add("Date().getTimezoneOffset()", new Date().getTimezoneOffset());
+
+        group("screen & dpr");
+        add("screen.width", screen.width);
+        add("screen.height", screen.height);
+        add("screen.availWidth", screen.availWidth);
+        add("screen.availHeight", screen.availHeight);
+        add("window.devicePixelRatio", window.devicePixelRatio);
+        add("window.innerWidth", window.innerWidth);
+        add("window.innerHeight", window.innerHeight);
+
+        group("cpu & memory");
+        add("navigator.hardwareConcurrency", navigator.hardwareConcurrency);
+        add("navigator.deviceMemory", navigator.deviceMemory);
+
+        group("user agent");
+        add("navigator.userAgent", navigator.userAgent);
+        add("navigator.appVersion", navigator.appVersion);
+        add("navigator.platform", navigator.platform);
+
+        group("user agent data (client hints)");
+        if (navigator.userAgentData) {
+          add("userAgentData.brands", navigator.userAgentData.brands);
+          add("userAgentData.mobile", navigator.userAgentData.mobile);
+          add("userAgentData.platform", navigator.userAgentData.platform);
+          try {
+            const high = await navigator.userAgentData.getHighEntropyValues([
+              "platform",
+              "platformVersion",
+              "architecture",
+              "bitness",
+              "fullVersionList",
+            ]);
+            add("getHighEntropyValues()", high);
+          } catch (e) {
+            add("getHighEntropyValues()", "error: " + e);
+          }
+        } else {
+          add("navigator.userAgentData", null);
+        }
+
+        render();
+      }
+
+      function render() {
+        const tbody = document.querySelector("#out tbody");
+        tbody.replaceChildren();
+        for (const row of rows) {
+          const tr = document.createElement("tr");
+          if (row.group) {
+            tr.className = "group";
+            const td = document.createElement("td");
+            td.colSpan = 2;
+            td.textContent = row.label;
+            tr.append(td);
+          } else {
+            const th = document.createElement("th");
+            th.textContent = row.label;
+            const td = document.createElement("td");
+            td.textContent = fmt(row.value);
+            tr.append(th, td);
+          }
+          tbody.append(tr);
+        }
+      }
+
+      // High-entropy client hints, or null when userAgentData is unavailable.
+      async function collectUaData() {
+        if (!navigator.userAgentData) return null;
+        const base = {
+          brands: navigator.userAgentData.brands,
+          mobile: navigator.userAgentData.mobile,
+          platform: navigator.userAgentData.platform,
+        };
+        try {
+          const high = await navigator.userAgentData.getHighEntropyValues([
+            "platform",
+            "platformVersion",
+            "architecture",
+            "bitness",
+            "model",
+            "fullVersionList",
+          ]);
+          return { ...base, highEntropy: high };
+        } catch (e) {
+          return { ...base, highEntropy: null, error: String(e) };
+        }
+      }
+
+      // Structured collector consumed by the detection-runner. Returns a stable
+      // JSON object; never touches the DOM so it is safe to call headlessly.
+      window.__intentBaseCollect = async () => ({
+        webdriver: navigator.webdriver,
+        userAgent: navigator.userAgent,
+        platform: navigator.platform,
+        language: navigator.language,
+        languages: Array.from(navigator.languages ?? []),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timezoneOffset: new Date().getTimezoneOffset(),
+        screen: {
+          width: screen.width,
+          height: screen.height,
+          availWidth: screen.availWidth,
+          availHeight: screen.availHeight,
+          dpr: window.devicePixelRatio,
+        },
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        deviceMemory: navigator.deviceMemory,
+        uaData: await collectUaData(),
+      });
+
+      collect();
+    </script>
+  </body>
+</html>

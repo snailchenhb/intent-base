@@ -1,0 +1,326 @@
+/* Profile table, logs/reports layouts, viewers and path fields. */
+
+.ptable-wrap {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.ptable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.ptable thead th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.ptable__row {
+  border-bottom: 1px solid var(--border);
+}
+
+.ptable__row:last-child {
+  border-bottom: none;
+}
+
+.ptable__cell {
+  padding: 10px 14px;
+  vertical-align: middle;
+}
+
+.ptable__cell--name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ptable__remark {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ptable__cell--proxy {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ptable__cell--actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.profile-actions {
+  display: inline-flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Logs */
+.logs-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.logs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.logs-list__item {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+}
+
+.logs-list__item:hover {
+  background: var(--surface-2);
+}
+
+.logs-list__item--active {
+  background: var(--surface-2);
+}
+
+.logs-list__kind {
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.logs-list__name {
+  font-size: 13px;
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  word-break: break-all;
+}
+
+.logs-list__meta {
+  font-size: 11px;
+}
+
+.logs-detail {
+  min-width: 0;
+}
+
+/* Log viewer */
+.log-viewer {
+  display: grid;
+  gap: 10px;
+}
+
+.log-viewer__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.log-viewer__search {
+  flex: 0 0 200px;
+}
+
+.log-viewer__note {
+  margin: 0;
+}
+
+.log-viewer__pre {
+  margin: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 60vh;
+  overflow: auto;
+  white-space: pre;
+}
+
+.log-viewer__pre--wrap {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* Reports */
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.report-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.report-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.report-card__title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.report-card__kv {
+  margin: 0;
+  grid-template-columns: 90px 1fr;
+}
+
+.report-card__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* JSON viewer */
+.json-viewer {
+  display: grid;
+  gap: 8px;
+}
+
+.json-viewer__toolbar {
+  display: flex;
+  gap: 8px;
+}
+
+.json-viewer__pre {
+  margin: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow: auto;
+}
+
+.json-viewer__pre--collapsed {
+  max-height: 280px;
+}
+
+/* Diff summary */
+.diff-summary {
+  display: grid;
+  gap: 10px;
+}
+
+.diff-summary__count {
+  margin: 0;
+  font-size: 13px;
+  color: var(--yellow);
+}
+
+.diff-summary__none {
+  margin: 0;
+  color: var(--green);
+}
+
+.diff-summary__after {
+  color: var(--accent);
+}
+
+/* Path fields */
+.path-list {
+  display: grid;
+  gap: 8px;
+}
+
+.path-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.path-field__label {
+  flex: 0 0 96px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.path-field__value {
+  flex: 1 1 auto;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.path-field__actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Screenshot gallery */
+.screenshot-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.screenshot-gallery__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.screenshot-gallery__thumb {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+.screenshot-gallery__name {
+  flex: 1 1 auto;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
