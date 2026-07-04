@@ -78,7 +78,7 @@ test("writeReport writes report.json and summary.json", () => {
       runId: "run1",
       startedAt: "t0",
       finishedAt: "t1",
-      serviceUrl: "http://127.0.0.1:17380",
+      serviceUrl: "http://127.0.0.1:17390",
       sdk: { name: "@intent-base/detection-runner", version: "0.1.0" },
       browser: {
         cdpEndpoint: "ws://x",

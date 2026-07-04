@@ -49,8 +49,8 @@ P2                  云端实例池、Agent Loop、多租户、托管 API
 |------|------|
 | 外部检测站归档 | BrowserScan / CreepJS / bot.sannysoft 截图 + HTML 稳定采集 |
 | F-008c 实机复验 | service / shared worker persona 一致性 |
-| 端口 / 文档统一 | 全面消除 17380 遗留引用 |
-| Release 自动化 | profile-service + desktop 构建脚本 |
+| 端口 / 文档统一 | ✅ 17380 遗留已清除（2026-07-05） |
+| Release 自动化 | ✅ `tools/release.ps1` + [RELEASE.md](docs/RELEASE.md) |
 | **Full Go** 签署 | 内部 monorepo `validation/` 闭环（不公开） |
 
 ---

@@ -11,7 +11,7 @@ from intent_base.errors import (
     ServiceUnavailableError,
 )
 
-SERVICE = "http://127.0.0.1:17380"
+SERVICE = "http://127.0.0.1:17390"
 LAUNCH_URL = f"{SERVICE}/api/v1/profiles/profile_123/launch"
 
 LAUNCH_BODY = {

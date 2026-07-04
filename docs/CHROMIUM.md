@@ -14,8 +14,9 @@ intent-base 依赖**补丁版 Chromium**，不能使用 stock Chrome 或 Playwri
 
 | 附件 | 说明 |
 |------|------|
-| `chromium-intentbase-v0.1.0-win64.zip` | 补丁版 Chromium 运行时（**必需**） |
-| `intent-base-v0.1.0-win64.zip`（可选） | Profile Service + Desktop 二进制 |
+| `chromium-intentbase-v0.2.0-win64.zip` | 补丁版 Chromium 运行时（**必需**） |
+| `profile-service-v0.2.0-win64.zip`（可选） | 预编译 Profile Service |
+| `intent-base-desktop-v0.2.0-win64-setup.exe`（可选） | Tauri 桌面安装包 |
 
 ### 安装位置
 
@@ -23,13 +24,27 @@ intent-base 依赖**补丁版 Chromium**，不能使用 stock Chrome 或 Playwri
 
 ```text
 <repo>/runtime/bin/chromium/
-  chrome.exe
+  chrome.exe          # 启动器 stub（首次运行自动修复 ACL）
+  chrome-bin.exe      # 真实 Chromium 二进制
   chrome.dll
   icudtl.dat
   ...（其余 DLL / pak / 资源）
 ```
 
-Profile Service 默认查找 `<INTENT_BASE_DATA_DIR>/bin/chromium/chrome.exe`。
+解压后直接运行 `chrome.exe` 即可，**无需**先执行任何 bat 脚本。
+
+Profile Service 默认查找 `<INTENT_BASE_DATA_DIR>/bin/chromium/chrome.exe`（指向启动器 stub，行为与手动双击一致）。
+
+### 便携包如何自动修复权限？
+
+Release zip 中的 `chrome.exe` 不是上游编译产物，而是 `tools/chromium-launcher` 构建的**启动器 stub**：
+
+1. 真实浏览器二进制打包为 `chrome-bin.exe`
+2. 首次在本机运行 `chrome.exe` 时，stub 静默调用 `icacls`，写入 App Container 沙箱所需的 NTFS ACL（与官方 `setup.exe` 等效）
+3. 写入 `.intent-runtime-acl` 标记（含计算机名）；同一台机器后续启动跳过修复
+4. 若整个目录复制到其他电脑，标记不匹配，会在新机器上自动重新修复
+
+维护者仍可使用 `tools/chromium-runtime/repair_intent_permissions.bat` 手动修复（调试用途）。
 
 ### 环境变量
 
@@ -45,28 +60,19 @@ Release 中的浏览器包与平台代码 **tag 一一对应**（如 `v0.1.0`）
 
 ## 发布包制作（维护者，monorepo 内）
 
-在已构建的 Chromium 输出目录打包（路径因开发机而异）：
-
 ```powershell
-$OutDir = "<chromium-src>\out\intentbase"
-$ZipRoot = "$env:TEMP\chromium-intentbase-pack"
-
-Remove-Item -Recurse -Force $ZipRoot -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Path $ZipRoot | Out-Null
-
-$patterns = @(
-  "chrome.exe", "chrome.dll", "chrome_elf.dll", "chrome_proxy.exe",
-  "chrome_pwa_launcher.exe", "chrome_wer.dll",
-  "icudtl.dat", "v8_context_snapshot.bin", "vk_swiftshader.dll",
-  "vk_swiftshader_icd.json", "vulkan-1.dll",
-  "*.pak", "locales\*", "MEIPreload\*", "PrivacySandboxAttestationsPreloaded\*"
-)
-foreach ($p in $patterns) {
-  Copy-Item -Path (Join-Path $OutDir $p) -Destination $ZipRoot -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-Compress-Archive -Path "$ZipRoot\*" -DestinationPath "chromium-intentbase-v0.1.0-win64.zip"
+cd fingerprint/intent-base/tools
+.\pack-chromium.ps1 -OutDir "E:\work\fingerprint\chromium\src\out\intentbase" -Version "0.2.0"
+# 或一键 Release（含 profile-service + desktop + chromium）：
+.\release.ps1 -Version 0.2.0
 ```
+
+脚本会：
+
+1. 复制 `out/intentbase` 运行时文件到 staging 目录
+2. 将上游 `chrome.exe` 重命名为 `chrome-bin.exe`
+3. 构建 `tools/chromium-launcher` 并将产物作为 `chrome.exe` 启动器 stub
+4. 输出 `chromium-intentbase-v<version>-win64.zip`
 
 上传至 GitHub Release。**内核补丁源码不进入公开仓库**，仅在 Release Notes 中注明构建版本与 tag。
 

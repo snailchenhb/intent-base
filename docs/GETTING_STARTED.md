@@ -1,6 +1,6 @@
 # 快速上手指南
 
-本文档提供从零跑通 intent-base v0.1.0 的完整步骤，含排错要点。
+本文档提供从零跑通 intent-base v0.2.0 的完整步骤，含排错要点。
 
 ---
 
@@ -67,11 +67,11 @@ intent-base **不能**使用系统 Chrome 或 Playwright 自带 Chromium 作为 
 
 ### 方式 A：GitHub Releases（推荐）
 
-1. 打开 [Releases](https://github.com/YOUR_ORG/intent-base/releases)，下载 `chromium-intentbase-v0.1.0-win64.zip`。
+1. 打开 [Releases](https://github.com/YOUR_ORG/intent-base/releases)，下载 `chromium-intentbase-v0.2.0-win64.zip`。
 2. 创建目录并解压**全部文件**：
    ```powershell
    New-Item -ItemType Directory -Force -Path runtime\bin\chromium
-   Expand-Archive -Path .\Downloads\chromium-intentbase-v0.1.0-win64.zip `
+   Expand-Archive -Path .\Downloads\chromium-intentbase-v0.2.0-win64.zip `
      -DestinationPath runtime\bin\chromium -Force
    ```
 3. 确认存在 `runtime\bin\chromium\chrome.exe`。

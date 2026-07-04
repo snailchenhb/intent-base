@@ -93,7 +93,7 @@ cargo build -p profile-service --release
 
 ### 3. 安装 Chromium 浏览器（预编译）
 
-从 [GitHub Releases](https://github.com/YOUR_ORG/intent-base/releases) 下载 **`chromium-intentbase-v0.1.0-win64.zip`**，解压到：
+从 [GitHub Releases](https://github.com/YOUR_ORG/intent-base/releases) 下载 **`chromium-intentbase-v0.2.0-win64.zip`**，解压到：
 
 ```text
 runtime/bin/chromium/
@@ -241,6 +241,7 @@ runtime/
 |------|------|
 | [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | 分步详解、排错、完整工作流 |
 | [docs/CHROMIUM.md](docs/CHROMIUM.md) | 预编译浏览器下载与安装 |
+| [docs/RELEASE.md](docs/RELEASE.md) | 维护者：一键 Release 构建与 GitHub 发布 |
 | [ROADMAP.md](ROADMAP.md) | 版本规划与里程碑 |
 | [CHANGELOG.md](CHANGELOG.md) | 版本变更记录 |
 | [examples/README.md](examples/README.md) | 示例与登录态验证 |

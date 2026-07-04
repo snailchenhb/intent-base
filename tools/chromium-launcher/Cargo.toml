@@ -1,0 +1,12 @@
+[package]
+name = "intent-chromium-launcher"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Windows launcher stub: repairs portable Chromium ACLs then exec chrome-bin.exe"
+
+[workspace]
+
+[[bin]]
+name = "chrome"
+path = "src/main.rs"

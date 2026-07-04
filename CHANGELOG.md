@@ -4,6 +4,32 @@ All notable changes to intent-base are documented in this file.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] - 2026-07-05
+
+### Added
+
+- **Release 自动化**：`tools/release.ps1` + `pnpm release` 一键构建 profile-service / desktop / Chromium zip，产出 `dist/release/v<version>/release-manifest.json`（见 [docs/RELEASE.md](docs/RELEASE.md)）
+- **Chromium 启动器 stub**（`tools/chromium-launcher`）：便携 zip 首次运行自动修复 App Container ACL
+- **A5 验收脚本**：`validation/scripts/verify_f008_media.js`（monorepo 内部）
+
+### Changed — 浏览器（Releases 预编译）
+
+- v0.2.0 二进制含 **F-008c**（service / shared worker persona 与 main 一致）
+- **Media devices**：`enumerateDevices` 的 `deviceId` / `groupId` 按 persona seed 派生
+- 基于 Chromium **149.0.7827.88**（Windows x64）
+
+### Verified — 内部 monorepo（2026-07-05）
+
+- Full Go 签署（P0 验收）
+- F-008c 实机复验：`validation/artifacts/f008-media/2026-07-04T17-32-11-417Z/`
+- F-001 BrowserScan 补采归档
+
+### Known limitations
+
+- 预编译 Chromium 仅 Windows x64
+- 外部检测 F-009..F-015 在 P1 backlog
+- Media devices cross-seed 实机验证依赖主机返回非空 device id
+
 ## [0.1.0] - 2026-07-04
 
 ### Added — 首个开源 Alpha 版本
@@ -37,4 +63,5 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Fonts 指纹未覆盖；WebGL 部分字段仍为渲染侧 seed 派生
 - 无 CI 自动重编 Chromium + 回归 harness
 
+[0.2.0]: https://github.com/YOUR_ORG/intent-base/releases/tag/v0.2.0
 [0.1.0]: https://github.com/YOUR_ORG/intent-base/releases/tag/v0.1.0
