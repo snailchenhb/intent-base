@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+    paths:
+      - "services/**"
+      - "crates/**"
+      - "sdks/**"
+      - "tools/detection-runner/**"
+      - "tools/detection-pages/**"
+      - "tools/ci/**"
+      - "apps/desktop/**"
+      - ".github/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "services/**"
+      - "crates/**"
+      - "sdks/**"
+      - "tools/detection-runner/**"
+      - "tools/detection-pages/**"
+      - "tools/ci/**"
+      - "apps/desktop/**"
+      - ".github/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust (profile-service)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-intentbase
+      - name: cargo test
+        run: cargo test -p profile-service
+
+  node:
+    name: Node (SDK + detection-runner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-intentbase
+      - name: pnpm test
+        run: pnpm test
+      - name: detection-runner build
+        run: pnpm --filter @intent-base/detection-runner build
+
+  sdk-pack:
+    name: SDK pack dry-run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-intentbase
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: SDK build + pack
+        shell: pwsh
+        run: ./tools/publish-sdk.ps1 -DryRun -SkipTests

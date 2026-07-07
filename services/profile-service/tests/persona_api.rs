@@ -71,6 +71,9 @@ fn assert_full_persona(persona: &Value) {
     assert!(persona["deviceMemory"].as_u64().unwrap() >= 2);
     assert!(persona["canvasNoiseSeed"].as_str().unwrap().len() >= 16);
     assert!(persona["audioNoiseSeed"].as_str().unwrap().len() >= 16);
+    assert!(persona["fontsSeed"].as_str().unwrap().len() >= 16);
+    assert!(persona["webglVendor"].as_str().is_some_and(|s| !s.is_empty()));
+    assert!(persona["webglRenderer"].as_str().is_some_and(|s| !s.is_empty()));
 }
 
 #[tokio::test]

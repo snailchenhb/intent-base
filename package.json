@@ -1,12 +1,17 @@
 {
   "name": "intent-base",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "private": true,
   "packageManager": "pnpm@9.0.0",
   "scripts": {
     "dev:desktop": "pnpm --filter @intent-base/desktop dev",
     "build:desktop": "pnpm --filter @intent-base/desktop build",
     "dev:web": "pnpm --filter @intent-base/desktop dev:web",
-    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1"
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1",
+    "test": "pnpm --filter @intent-base/sdk build && pnpm --filter @intent-base/detection-runner build && pnpm -r --filter \"!@intent-base/desktop\" test",
+    "test:rust": "cargo test -p profile-service",
+    "ci": "pnpm test && pnpm test:rust",
+    "detect": "pnpm --filter @intent-base/detection-runner detect",
+    "publish:sdk": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/publish-sdk.ps1 -DryRun"
   }
 }

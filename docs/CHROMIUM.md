@@ -78,6 +78,64 @@ cd fingerprint/intent-base/tools
 
 ---
 
+## 维护者：从源码构建 Chromium（monorepo）
+
+> 完整上游树在 `chromium/src/`；intent-base 补丁岛在 `chromium/src/intentbase/`。  
+> L2 回归 CI **不在 PR 内**跑 `autoninja`（耗时数小时）；内核 merge 后由 nightly 重编再跑 harness。
+
+### 前置
+
+| 工具 | 说明 |
+|------|------|
+| depot_tools | 加入 `PATH` |
+| 磁盘 | ≥ 100 GB 可用（`out/intentbase`） |
+| 时间 | 首次全量编译 1–4 小时（视机器） |
+
+### 构建 checklist
+
+```powershell
+# 1. 进入 chromium 源码树（路径因 checkout 而异）
+cd E:\work\fingerprint\chromium\src
+
+# 2. 生成 / 同步构建文件（已有 out/intentbase 时可跳过）
+gn gen out/intentbase --args="is_debug=false is_component_build=false"
+
+# 3. 编译 chrome 目标
+autoninja -C out/intentbase chrome
+
+# 4. 验证
+out\intentbase\chrome.exe --version   # 或通过 launcher stub 启动
+
+# 5. 打包进 Release
+cd ..\fingerprint\intent-base\tools
+.\pack-chromium.ps1 -OutDir "E:\work\fingerprint\chromium\src\out\intentbase" -Version "0.2.0"
+
+# 6. 一键 Release（profile-service + desktop + zip）
+.\release.ps1 -Version 0.2.0
+```
+
+### 常见失败
+
+| 现象 | 处理 |
+|------|------|
+| `gn: command not found` | 安装 depot_tools 并刷新 PATH |
+| `ninja: error` 缺文件 | `gclient sync` / 重跑 `gn gen` |
+| 链接 OOM | 关闭并行：`autoninja -C out/intentbase -j 4 chrome` |
+| 运行闪退 / ACL | 使用 `pack-chromium.ps1` 产出的 launcher stub `chrome.exe` |
+
+### 构建 → 回归链路
+
+```text
+autoninja (out/intentbase)
+    → pack-chromium.ps1
+    → runtime/bin/chromium/ 或 Release zip
+    → tools/ci/run-fingerprint-regression.ps1
+```
+
+详见 [CI.md](CI.md)、[RELEASE.md](RELEASE.md)。
+
+---
+
 ## 许可证说明
 
 - **intent-base 平台代码**：MIT（见仓库根目录 [LICENSE](../LICENSE)）

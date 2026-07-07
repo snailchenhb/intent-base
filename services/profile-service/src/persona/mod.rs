@@ -12,6 +12,7 @@ pub mod hash;
 pub mod model;
 pub mod schema;
 pub mod validator;
+pub mod webgl;
 pub mod writer;
 
 use std::path::Path;

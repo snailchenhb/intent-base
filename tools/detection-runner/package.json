@@ -39,6 +39,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "tsc -p tsconfig.json",
     "test": "node --test dist/tests/*.test.js",
+    "detect": "node dist/src/index.js",
     "start": "node dist/src/index.js"
   },
   "dependencies": {

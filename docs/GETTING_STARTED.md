@@ -118,8 +118,13 @@ RUST_LOG=info
 **终端 1**（保持运行）：
 
 ```powershell
+# 推荐：自动选用 runtime/ + 本地 intentbase 或 release chromium
+.\tools\start-profile-local.ps1
+
+# 或手动：
+$env:INTENT_BASE_DATA_DIR = ".\runtime"
+$env:INTENT_BASE_CHROMIUM_PATH = "..\..\src\out\intentbase\chrome.exe"  # 自编译路径
 cargo run -p profile-service
-# 或： .\target\release\profile-service.exe
 ```
 
 期望日志含 `listening on 127.0.0.1:17390`。
@@ -128,6 +133,12 @@ cargo run -p profile-service
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:17390/api/v1/health
+```
+
+若 `pnpm detect` 报 `SERVICE_UNAVAILABLE`，先确认 service 在运行；若报 `CDP_ENDPOINT_INVALID`，执行：
+
+```powershell
+.\tools\preflight-profile.ps1 -ProfileId <profile_id>
 ```
 
 ---
@@ -199,17 +210,23 @@ python after_intent_base.py
 
 ---
 
-## 第八步：验证指纹差异（可选）
+## 第八步：验证指纹差异（v0.4）
+
+**终端 2**（需 Profile Service 已运行）：
 
 ```powershell
-pnpm --filter @intent-base/detection-runner build
-pnpm --filter @intent-base/detection-runner run detect -- `
-  --profile $env:INTENT_BASE_PROFILE_ID --suite basic
+$ProfileId = "profile_xxxxxxxx"
+
+# v0.4 本地四探针
+pnpm detect run --profile $ProfileId --suite p1-local --timeout-ms 60000
+
+# v0.4 外部站 + CreepJS Fonts
+pnpm detect run --profile $ProfileId --suite basic --preset p1-external --timeout-ms 120000
 ```
 
-报告写入 `reports/<profile_id>/<timestamp>/`。
+报告写入 `tools/detection-runner/reports/<profile_id>/<timestamp>/`；v0.4 验收归档见 `validation/artifacts/external-sites/v0.4-pr3/`。
 
-对照 plain Playwright 与 intent-base：运行 `examples/` 下的 `before_*` 与 `after_*` 脚本，或对同一 Profile 使用 detection-runner 的 `--suite all`。
+对照 plain Playwright 与 intent-base：运行 `examples/` 下的 `before_*` 与 `after_*` 脚本，或对同一 Profile 使用 `--suite all`。
 
 ---
 

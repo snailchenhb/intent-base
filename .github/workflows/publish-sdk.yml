@@ -1,0 +1,48 @@
+name: Publish SDK
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry-run only (npm pack + python build, no upload)"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: publish-sdk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: npm + PyPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-intentbase
+
+      - name: Resolve dry-run mode
+        id: mode
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "dry=${{ inputs.dry_run }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "dry=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and pack SDKs
+        shell: pwsh
+        run: |
+          if ("${{ steps.mode.outputs.dry }}" -eq "true") {
+            ./tools/publish-sdk.ps1 -DryRun
+          } else {
+            ./tools/publish-sdk.ps1 -Publish
+          }
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}

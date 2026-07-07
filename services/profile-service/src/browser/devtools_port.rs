@@ -19,11 +19,25 @@ pub fn devtools_active_port_path(user_data_path: &Path) -> PathBuf {
     user_data_path.join("DevToolsActivePort")
 }
 
+/// Remove stale Chromium singleton / DevTools lock files from a prior run.
+pub fn clear_chromium_user_data_locks(user_data_path: &Path) {
+    const LOCK_FILES: &[&str] = &[
+        "DevToolsActivePort",
+        "lockfile",
+        "SingletonLock",
+        "SingletonCookie",
+        "SingletonSocket",
+    ];
+    for name in LOCK_FILES {
+        let _ = std::fs::remove_file(user_data_path.join(name));
+        let _ = std::fs::remove_file(user_data_path.join("Default").join(name));
+    }
+}
+
 /// Remove a stale `DevToolsActivePort` from a prior run so we never read the
 /// previous port. Missing file is fine.
 pub fn remove_stale_port_file(user_data_path: &Path) {
-    let path = devtools_active_port_path(user_data_path);
-    let _ = std::fs::remove_file(path);
+    clear_chromium_user_data_locks(user_data_path);
 }
 
 /// Parse the two-line `DevToolsActivePort` body into a port and websocket path.
@@ -74,8 +88,18 @@ pub fn try_read_endpoint(user_data_path: &Path) -> Result<Option<DevToolsEndpoin
             Err(_) => Ok(None),
         },
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        // Windows: Chromium may hold the file exclusively while writing both lines;
+        // treat as not-ready rather than a malformed endpoint (os error 32).
+        Err(err) if is_transient_devtools_port_io_error(&err) => Ok(None),
         Err(err) => Err(ServiceError::CdpEndpointInvalid(err.to_string())),
     }
+}
+
+fn is_transient_devtools_port_io_error(err: &std::io::Error) -> bool {
+    matches!(
+        err.raw_os_error(),
+        Some(32) | Some(33) // ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION
+    )
 }
 
 /// Poll for the endpoint until it appears or `timeout` elapses. Used by tests;

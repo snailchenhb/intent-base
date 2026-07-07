@@ -10,12 +10,16 @@ import { ArtifactWriter, defaultRunDir } from "./artifacts.js";
 import { collectTarget, type PageCollectionResult, type PageLike } from "./collect.js";
 import { diffReports, loadReport, type ReportDiff } from "./diff.js";
 import { diffToMarkdown, reportToMarkdown } from "./exporters/markdown.js";
-import { resolveTargets, type Suite } from "./pages.js";
+import { resolveTargets, defaultDetectionPagesDir, type Suite } from "./pages.js";
 import {
   buildSummary,
   writeReport,
   type DetectionReport,
 } from "./report.js";
+import {
+  startDetectionPagesServer,
+  stopDetectionPagesServer,
+} from "./staticServer.js";
 
 export const RUNNER_VERSION = "0.1.0";
 
@@ -75,13 +79,9 @@ async function defaultLaunch(
 }
 
 async function openPage(launch: LaunchResultLike): Promise<PageLike> {
-  if (launch.context && typeof launch.context.newPage === "function") {
-    try {
-      return await launch.context.newPage();
-    } catch {
-      // fall back to the default page
-    }
-  }
+  // Reuse the Profile's default tab. connectOverCDP + intent-base Chromium can
+  // lose the browser connection when opening extra tabs (see p1-local runs where
+  // target 1 succeeds and target 2 fails with "browser has been closed").
   return launch.page;
 }
 
@@ -110,12 +110,16 @@ export async function runDetection(
     autoStop: !options.keepOpen,
   });
 
+  const pagesDir = options.detectionPagesDir ?? defaultDetectionPagesDir();
+  const staticServer = await startDetectionPagesServer(pagesDir);
+
   const targets = resolveTargets({
     suite: options.suite,
     urls: options.urls,
     presets: options.presets,
     timeoutMs: options.timeoutMs,
-    detectionPagesDir: options.detectionPagesDir,
+    detectionPagesDir: pagesDir,
+    localPagesBaseUrl: staticServer.baseUrl,
   });
 
   const results: PageCollectionResult[] = [];
@@ -139,6 +143,11 @@ export async function runDetection(
       }
     }
   } finally {
+    try {
+      await stopDetectionPagesServer(staticServer.server);
+    } catch {
+      // best effort
+    }
     if (!options.keepOpen) {
       try {
         await launched.close();

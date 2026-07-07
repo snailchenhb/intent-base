@@ -1,13 +1,24 @@
 /** Argument parsing and command dispatch for `intent-detect`. */
 
 import { CliError } from "./errors.js";
-import { PRESET_NAMES } from "./presets/p0ExternalSites.js";
+import { PRESET_NAMES } from "./presets/registry.js";
 import { runDetection, type RunOptions } from "./runner.js";
+import { targetCollectionFailed } from "./collect.js";
 import type { Suite } from "./pages.js";
 
 const DEFAULT_SERVICE_URL = "http://127.0.0.1:17390";
 const DEFAULT_TIMEOUT_MS = 60000;
-const VALID_SUITES: Suite[] = ["basic", "canvas-audio-webrtc", "all"];
+const VALID_SUITES: Suite[] = [
+  "basic",
+  "canvas-audio-webrtc",
+  "worker-webgl",
+  "fonts",
+  "hardware-deep",
+  "client-hints",
+  "locale",
+  "p1-local",
+  "all",
+];
 
 export interface ParsedRunArgs {
   options: RunOptions;
@@ -160,9 +171,10 @@ Options:
   --profile <id>               required: the Profile to launch
   --service-url <url>          Profile Service base URL (env INTENT_BASE_SERVICE_URL)
   --output <dir>               output dir (default reports/<profile>/<timestamp>)
-  --suite <name>               basic | canvas-audio-webrtc | all (default all)
+  --suite <name>               basic | canvas-audio-webrtc | worker-webgl | fonts |
+                               hardware-deep | client-hints | locale | p1-local | all
   --url <url>                  extra external detection URL (repeatable)
-  --preset <name>              external-site preset: p0-external (repeatable)
+  --preset <name>              external-site preset: p0-external | p1-external (repeatable)
   --timeout-ms <ms>            per-target timeout (default 60000)
   --no-screenshot              disable screenshots
   --diff-against <report.json> diff this run against a prior report.json
@@ -206,8 +218,10 @@ export async function runCli(argv: string[]): Promise<void> {
 
   process.stdout.write(`report:   ${result.reportPath}\n`);
   process.stdout.write(`root:     ${result.report.artifacts.rootDir}\n`);
+  const failed = result.report.targets.filter(targetCollectionFailed).length;
+  const ok = result.report.targets.length - failed;
   process.stdout.write(
-    `targets:  ${result.report.targets.length} (${result.report.summary.errors.length} errors)\n`,
+    `targets:  ${result.report.targets.length} (${ok} ok, ${failed} failed)\n`,
   );
   if (result.diffPath) {
     process.stdout.write(

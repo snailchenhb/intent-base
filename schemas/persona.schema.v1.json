@@ -17,6 +17,9 @@
     "deviceMemory",
     "canvasNoiseSeed",
     "audioNoiseSeed",
+    "fontsSeed",
+    "webglVendor",
+    "webglRenderer",
     "webrtcPolicy"
   ],
   "properties": {
@@ -66,6 +69,9 @@
     "deviceMemory": { "type": "integer", "minimum": 2 },
     "canvasNoiseSeed": { "type": "string", "minLength": 16 },
     "audioNoiseSeed": { "type": "string", "minLength": 16 },
+    "fontsSeed": { "type": "string", "minLength": 16 },
+    "webglVendor": { "type": "string", "minLength": 1 },
+    "webglRenderer": { "type": "string", "minLength": 1 },
     "webrtcPolicy": {
       "type": "string",
       "enum": ["disable_non_proxied_udp", "default_public_interface_only"]

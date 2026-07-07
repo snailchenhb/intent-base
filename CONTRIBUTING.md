@@ -41,7 +41,9 @@ pnpm --filter @intent-base/detection-runner build
 
 ### Validation (optional, monorepo checkout)
 
-If you have the full monorepo with `validation/`, run detection or example scripts and attach sanitized summaries in the PR. **Do not commit** `validation/`, `runtime/profiles/`, cookies, or real-site artifacts.
+If you have the full monorepo with `validation/`, run detection or example scripts and attach sanitized summaries in the PR. **Do not commit** `validation/artifacts/`, `runtime/profiles/`, cookies, or real-site artifacts.
+
+Maintainers: L2 fingerprint regression must pass before merging kernel or detection-runner changes — see [docs/CI.md](docs/CI.md).
 
 ## Pull request guidelines
 
@@ -49,6 +51,7 @@ If you have the full monorepo with `validation/`, run detection or example scrip
 2. Update README / docs if behavior or defaults change.
 3. Match existing code style and naming.
 4. Describe **why** in the PR body; link issues when applicable.
+5. **L1 CI must pass** (`pnpm ci` locally or GitHub Actions). Detection-runner / kernel changes additionally require **L2 regression** on self-hosted runner.
 
 ## Security
 

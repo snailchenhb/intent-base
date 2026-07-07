@@ -5,18 +5,13 @@ Playwright (default) or Puppeteer over CDP. The SDK only calls the Profile
 Service HTTP API and connects to the CDP endpoint the service returns — it never
 launches Chromium itself and never passes isolation-critical browser args.
 
-## Install
+## Install (npm)
+
+Requires a running [intent-base](https://github.com/YOUR_ORG/intent-base) Profile Service (default `http://127.0.0.1:17390`) and a patched Chromium started by the service — not system Chrome.
 
 ```bash
-pnpm --filter @intent-base/sdk install
-pnpm --filter @intent-base/sdk build
-```
-
-Playwright and Puppeteer are optional peer dependencies; install whichever you
-use:
-
-```bash
-npm i playwright   # or: npm i puppeteer
+npm install @intent-base/sdk@0.4.0
+npm install playwright   # or: npm install puppeteer
 ```
 
 ## Configuration
@@ -34,8 +29,10 @@ import { launchProfile } from "@intent-base/sdk";
 const { page, close } = await launchProfile("profile_123");
 await page.goto("https://example.com");
 console.log(await page.title());
-await close(); // disconnects CDP; the Profile keeps running
+await close(); // disconnects CDP; stops Profile when autoStop is set
 ```
+
+Pass `{ autoStop: true }` to stop the Profile when `close()` runs.
 
 ## Puppeteer
 
@@ -68,9 +65,12 @@ Codes: `PROFILE_NOT_FOUND`, `PROFILE_ALREADY_RUNNING`, `PROFILE_VALIDATION`,
 `CDP_ENDPOINT_TIMEOUT`, `CDP_CONNECT_FAILED`, `SERVICE_UNAVAILABLE`,
 `SERVICE_BAD_RESPONSE`, `REQUEST_TIMEOUT`.
 
-## Test
+## Monorepo development
 
 ```bash
-npm --prefix sdks/node run typecheck
-npm --prefix sdks/node test
+pnpm --filter @intent-base/sdk install
+pnpm --filter @intent-base/sdk build
+pnpm --filter @intent-base/sdk test
 ```
+
+See [docs/PUBLISH.md](../../docs/PUBLISH.md) for npm release steps.

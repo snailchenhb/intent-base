@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>intent-base · hardware deep probe (F-015)</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        line-height: 1.5;
+        background: #0b0e14;
+        color: #d8dee9;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      p.note {
+        margin: 0 0 20px;
+        color: #8a93a6;
+        font-size: 12px;
+        max-width: 920px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        max-width: 920px;
+        font-size: 13px;
+        margin-bottom: 24px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 12px;
+        border-bottom: 1px solid #1c2230;
+        vertical-align: top;
+      }
+      th {
+        color: #8a93a6;
+        font-weight: 600;
+        width: 260px;
+      }
+      td {
+        word-break: break-word;
+        white-space: pre-wrap;
+      }
+      h2 {
+        font-size: 14px;
+        margin: 0 0 8px;
+        color: #8a93a6;
+      }
+      .match-ok {
+        color: #8fd98f;
+      }
+      .match-bad {
+        color: #ff6b6b;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>intent-base · hardware deep probe (F-015)</h1>
+    <p class="note">
+      Compare main vs dedicated worker hardwareConcurrency / deviceMemory. Both
+      must match persona.json; BrowserScan deep checks often read worker scope.
+    </p>
+    <h2>Main thread</h2>
+    <table id="main"></table>
+    <h2>Dedicated worker</h2>
+    <table id="worker"></table>
+    <p id="match"></p>
+
+    <script>
+      function collectHardware(scope) {
+        const perf = scope.performance;
+        const mem =
+          perf && "memory" in perf
+            ? {
+                jsHeapSizeLimit: perf.memory.jsHeapSizeLimit,
+                totalJSHeapSize: perf.memory.totalJSHeapSize,
+                usedJSHeapSize: perf.memory.usedJSHeapSize,
+              }
+            : null;
+        return {
+          hardwareConcurrency: scope.navigator.hardwareConcurrency,
+          deviceMemory: scope.navigator.deviceMemory,
+          maxTouchPoints: scope.navigator.maxTouchPoints,
+          performanceMemory: mem,
+        };
+      }
+
+      function renderTable(tableId, obj) {
+        const t = document.getElementById(tableId);
+        t.replaceChildren();
+        for (const [k, v] of Object.entries(obj)) {
+          const tr = document.createElement("tr");
+          const th = document.createElement("th");
+          th.textContent = k;
+          const td = document.createElement("td");
+          td.textContent =
+            typeof v === "object" && v !== null
+              ? JSON.stringify(v, null, 2)
+              : String(v);
+          tr.append(th, td);
+          t.append(tr);
+        }
+      }
+
+      function collectWorkerHardware() {
+        return new Promise((resolve, reject) => {
+          const w = new Worker("./hardware-deep-worker.js");
+          w.onmessage = (ev) => {
+            w.terminate();
+            resolve(ev.data);
+          };
+          w.onerror = (err) => {
+            w.terminate();
+            reject(err.message || String(err));
+          };
+          setTimeout(() => {
+            w.terminate();
+            reject(new Error("worker hardware probe timeout"));
+          }, 5000);
+        });
+      }
+
+      function fieldsMatch(main, worker) {
+        return (
+          main.hardwareConcurrency === worker.hardwareConcurrency &&
+          main.deviceMemory === worker.deviceMemory
+        );
+      }
+
+      window.__intentBaseCollect = async () => {
+        const main = collectHardware(self);
+        let worker;
+        let workerError = null;
+        try {
+          worker = await collectWorkerHardware();
+        } catch (e) {
+          workerError = String(e);
+          worker = null;
+        }
+        const result = {
+          main,
+          worker,
+          workerError,
+          mainWorkerMatch: worker ? fieldsMatch(main, worker) : null,
+        };
+        renderTable("main", result.main);
+        if (result.worker) {
+          renderTable("worker", result.worker);
+        } else {
+          renderTable("worker", { error: result.workerError ?? "unknown" });
+        }
+        const el = document.getElementById("match");
+        if (result.mainWorkerMatch === true) {
+          el.className = "match-ok";
+          el.textContent = "main vs worker: MATCH (hc/mem)";
+        } else if (result.mainWorkerMatch === false) {
+          el.className = "match-bad";
+          el.textContent = "main vs worker: MISMATCH (hc/mem leak?)";
+        } else {
+          el.textContent = "main vs worker: worker unavailable";
+        }
+        return result;
+      };
+    </script>
+  </body>
+</html>

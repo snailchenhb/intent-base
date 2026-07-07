@@ -15,6 +15,7 @@ use crate::persona::distributions::{
 };
 use crate::persona::hash::hex_encode;
 use crate::persona::schema::PERSONA_SCHEMA_VERSION;
+use crate::persona::webgl::derive_webgl_identity;
 
 /// Optional inputs that nudge (but never force) the derivation. Stage 4 only
 /// uses the proxy exit geo to prefer a same-region language/timezone.
@@ -44,12 +45,16 @@ impl PersonaGenerator {
 
         let canvas_noise_seed = derive_seed(seed, "canvas");
         let audio_noise_seed = derive_seed(seed, "audio");
+        let fonts_seed = derive_seed(seed, "fonts");
+        let ua_metadata = build_ua_metadata(chrome_major);
+        let (webgl_vendor, webgl_renderer) =
+            derive_webgl_identity(seed, &ua_metadata.platform);
 
         let persona = PersonaV1 {
             schema_version: PERSONA_SCHEMA_VERSION,
             seed: seed.to_string(),
             ua: build_ua(chrome_major),
-            ua_metadata: build_ua_metadata(chrome_major),
+            ua_metadata,
             accept_language: language.accept_language.to_string(),
             languages: language.languages.iter().map(|s| s.to_string()).collect(),
             timezone_id: language.timezone.to_string(),
@@ -62,6 +67,9 @@ impl PersonaGenerator {
             device_memory: memory,
             canvas_noise_seed,
             audio_noise_seed,
+            fonts_seed,
+            webgl_vendor,
+            webgl_renderer,
             webrtc_policy: WebRtcPolicy::DisableNonProxiedUdp,
         };
 
@@ -183,7 +191,12 @@ mod tests {
             assert!(!p.timezone_id.is_empty());
             assert!(p.canvas_noise_seed.len() >= 16);
             assert!(p.audio_noise_seed.len() >= 16);
+            assert!(p.fonts_seed.len() >= 16);
             assert_ne!(p.canvas_noise_seed, p.audio_noise_seed);
+            assert_ne!(p.fonts_seed, p.canvas_noise_seed);
+            assert!(!p.webgl_vendor.is_empty());
+            assert!(!p.webgl_renderer.is_empty());
+            assert!(p.webgl_renderer.starts_with("ANGLE ("));
             assert!(p.screen.width >= 800 && p.screen.height >= 600);
         }
     }

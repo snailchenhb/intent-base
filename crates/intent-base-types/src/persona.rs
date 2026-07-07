@@ -18,6 +18,9 @@ pub struct PersonaV1 {
     pub device_memory: u8,
     pub canvas_noise_seed: String,
     pub audio_noise_seed: String,
+    pub fonts_seed: String,
+    pub webgl_vendor: String,
+    pub webgl_renderer: String,
     pub webrtc_policy: WebRtcPolicy,
 }
 

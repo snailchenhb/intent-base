@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use intent_base_types::{ProxyCheckResult, ProxyCheckStatus, ProxyErrorCode};
 
-use crate::proxy::error::classify_reqwest_error;
+use crate::proxy::error::classify_reqwest_error_for_proxy;
 use crate::proxy::geo;
 use crate::proxy::http_client::build_proxy_client;
 use crate::proxy::model::ResolvedProxyConfig;
@@ -66,7 +66,7 @@ impl ProxyChecker {
         let response = match client.get(self.exit_ip_endpoint.as_str()).send().await {
             Ok(response) => response,
             Err(err) => {
-                let code = classify_reqwest_error(&err);
+                let code = classify_reqwest_error_for_proxy(&err, config.proxy_type);
                 return failure(code, sanitize(err.to_string()));
             }
         };

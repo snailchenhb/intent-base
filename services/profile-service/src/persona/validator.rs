@@ -66,6 +66,18 @@ pub fn validate_persona(persona: &PersonaV1) -> Result<(), ServiceError> {
     if persona.audio_noise_seed.len() < MIN_NOISE_SEED_LEN {
         return fail("audioNoiseSeed is too short");
     }
+    if persona.fonts_seed.len() < MIN_NOISE_SEED_LEN {
+        return fail("fontsSeed is too short");
+    }
+    if persona.webgl_vendor.trim().is_empty() {
+        return fail("webglVendor must not be empty");
+    }
+    if persona.webgl_renderer.trim().is_empty() {
+        return fail("webglRenderer must not be empty");
+    }
+    if !persona.webgl_renderer.starts_with("ANGLE (") {
+        return fail("webglRenderer must be an ANGLE GPU string");
+    }
     Ok(())
 }
 

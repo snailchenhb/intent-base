@@ -78,12 +78,14 @@ P2                  云端实例池、Agent Loop、多租户、托管 API
 
 ## v0.4.0 — P1 指纹扩展
 
-| 任务 | 说明 |
-|------|------|
-| Fonts | FontCache 级归一化（调研结论：不宜只做 queryLocalFonts） |
-| 检测面扩展 | 更多本地探针页 + 外部站 preset |
-| SDK | 发布 npm / PyPI 包（当前为 monorepo workspace） |
-| 跨平台 | Linux Chromium 预编译包 |
+> 详见 [intent-base v0.4.0.md](../intent-base%20v0.4.0.md)（Windows only；Linux 推迟 v0.4.1+）
+
+| 任务 | 说明 | 状态 |
+|------|------|------|
+| Fonts | FontCache 级归一化（Win；不宜只做 queryLocalFonts） | ✅ 验证 2026-07-07 |
+| 检测面扩展 | fonts / hardware-deep / client-hints / locale 探针 + `p1-external` | ✅ |
+| SDK | 发布 `@intent-base/sdk` + `intent-base-sdk` 至 npm / PyPI | ✅ 脚本 + dry-run；registry 凭证后 `-Publish` |
+| ~~跨平台~~ | Linux Chromium — **不在 v0.4.0** | — |
 
 ---
 

@@ -1,0 +1,29 @@
+{
+  "name": "@intent-base/validation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "compare": "tsc -p tsconfig.json && node dist/compare_plain_vs_intent.js",
+    "verify-storage": "tsc -p tsconfig.json && node dist/verify_storage_persistence.js",
+    "verify-restart": "tsc -p tsconfig.json && node dist/verify_restart_stability.js",
+    "verify-isolation": "tsc -p tsconfig.json && node dist/verify_profile_isolation.js",
+    "verify-webrtc": "tsc -p tsconfig.json && node dist/verify_webrtc.js",
+    "verify-regression": "tsc -p tsconfig.json && node dist/verify_fingerprint_regression.js",
+    "verify-regression:ci": "tsc -p tsconfig.json && node dist/verify_fingerprint_regression.js --seed-a ci-regression-a --seed-b ci-regression-b --runs 2 --timeout-ms 120000",
+    "verify-f008-media": "tsc -p tsconfig.json && node dist/verify_f008_media.js",
+    "verify-f008-media:ci": "tsc -p tsconfig.json && node dist/verify_f008_media.js --timeout-ms 120000",
+    "collect-external": "tsc -p tsconfig.json && node dist/collect_external_sites.js"
+  },
+  "dependencies": {
+    "@intent-base/sdk": "workspace:*",
+    "@intent-base/detection-runner": "workspace:*",
+    "playwright": "^1.45"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.4"
+  }
+}

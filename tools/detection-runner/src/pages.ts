@@ -3,9 +3,19 @@
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { resolvePreset } from "./presets/p0ExternalSites.js";
+import { resolvePreset } from "./presets/registry.js";
 
-export type Suite = "basic" | "canvas-audio-webrtc" | "all";
+/** Single local probe page (excludes aggregate suite names). */
+export type LocalSuite =
+  | "basic"
+  | "canvas-audio-webrtc"
+  | "worker-webgl"
+  | "fonts"
+  | "hardware-deep"
+  | "client-hints"
+  | "locale";
+
+export type Suite = LocalSuite | "p1-local" | "all";
 
 /** Navigation completion signal accepted by Playwright's `page.goto`. */
 export type WaitUntil = "load" | "domcontentloaded" | "networkidle" | "commit";
@@ -29,12 +39,36 @@ export interface ResolveTargetsOptions {
   timeoutMs: number;
   /** Directory holding the built-in detection HTML pages. */
   detectionPagesDir?: string;
+  /** When set, local probe URLs use this base (http://127.0.0.1:port) instead of file://. */
+  localPagesBaseUrl?: string;
 }
 
-const LOCAL_PAGES: Record<Exclude<Suite, "all">, string> = {
+const LOCAL_PAGES: Record<LocalSuite, string> = {
   basic: "basic-fingerprint.html",
   "canvas-audio-webrtc": "canvas-audio-webrtc.html",
+  "worker-webgl": "worker-webgl-probe.html",
+  fonts: "fonts-probe.html",
+  "hardware-deep": "hardware-deep-probe.html",
+  "client-hints": "client-hints-probe.html",
+  locale: "locale-probe.html",
 };
+
+const ALL_LOCAL_SUITES: LocalSuite[] = [
+  "basic",
+  "canvas-audio-webrtc",
+  "worker-webgl",
+  "fonts",
+  "hardware-deep",
+  "client-hints",
+  "locale",
+];
+
+const P1_LOCAL_SUITES: LocalSuite[] = [
+  "fonts",
+  "hardware-deep",
+  "client-hints",
+  "locale",
+];
 
 /** Default location of tools/detection-pages relative to this module. */
 export function defaultDetectionPagesDir(): string {
@@ -43,23 +77,28 @@ export function defaultDetectionPagesDir(): string {
   return path.resolve(here, "../../../detection-pages");
 }
 
+function resolveLocalSuiteIds(suite: Suite): LocalSuite[] {
+  if (suite === "all") return ALL_LOCAL_SUITES;
+  if (suite === "p1-local") return P1_LOCAL_SUITES;
+  return [suite];
+}
+
 export function resolveTargets(
   options: ResolveTargetsOptions,
 ): DetectionTarget[] {
   const pagesDir = options.detectionPagesDir ?? defaultDetectionPagesDir();
   const targets: DetectionTarget[] = [];
 
-  const localIds: Array<Exclude<Suite, "all">> =
-    options.suite === "all"
-      ? ["basic", "canvas-audio-webrtc"]
-      : [options.suite];
-
-  for (const id of localIds) {
+  for (const id of resolveLocalSuiteIds(options.suite)) {
     const file = path.join(pagesDir, LOCAL_PAGES[id]);
+    const pageName = LOCAL_PAGES[id];
+    const url = options.localPagesBaseUrl
+      ? `${options.localPagesBaseUrl.replace(/\/$/, "")}/${pageName}`
+      : pathToFileURL(file).href;
     targets.push({
       id,
       kind: "local",
-      url: pathToFileURL(file).href,
+      url,
       timeoutMs: options.timeoutMs,
     });
   }

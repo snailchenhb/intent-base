@@ -54,16 +54,3 @@ export const P0_EXTERNAL_SITES: ExternalSitePreset[] = [
     html: true,
   },
 ];
-
-/** All known presets, keyed by the value passed to `--preset`. */
-export const PRESETS: Record<string, ExternalSitePreset[]> = {
-  "p0-external": P0_EXTERNAL_SITES,
-};
-
-/** Stable list of valid preset names for CLI validation and help text. */
-export const PRESET_NAMES: string[] = Object.keys(PRESETS);
-
-/** Look up a preset by name; returns `undefined` for unknown names. */
-export function resolvePreset(name: string): ExternalSitePreset[] | undefined {
-  return PRESETS[name];
-}

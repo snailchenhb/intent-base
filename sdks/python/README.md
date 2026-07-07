@@ -1,20 +1,21 @@
-# intent-base Python SDK
+# intent-base-sdk
 
-Launch an isolated Profile through the local Profile Service and drive it with
-Playwright over CDP. The SDK never launches Chromium itself, never reads persona
-files, and never touches the Profile database — it only calls the Profile
-Service HTTP API and connects Playwright to the CDP endpoint the service returns.
+Python SDK for [intent-base](https://github.com/YOUR_ORG/intent-base): launch an
+isolated Profile through the local Profile Service and drive it with Playwright
+over CDP. The SDK never launches Chromium itself — only the Profile Service
+does.
 
-## Install
+## Install (PyPI)
+
+Requires Profile Service running (default `http://127.0.0.1:17390`).
 
 ```bash
-pip install -e "sdks/python[playwright]"
+pip install intent-base-sdk==0.4.0
+pip install "intent-base-sdk[playwright]==0.4.0"
 playwright install chromium
 ```
 
-The base SDK only needs `httpx`. Playwright is an optional extra; if it is not
-installed, `launch_profile` raises a clear `CdpConnectError` telling you how to
-install it.
+The base package only needs `httpx`. Playwright is an optional extra.
 
 ## Configuration
 
@@ -31,7 +32,7 @@ from intent_base import launch_profile
 result = launch_profile("profile_123")
 result.page.goto("https://example.com")
 print(result.page.title())
-result.close()  # disconnects CDP + Playwright; the Profile keeps running
+result.close()
 ```
 
 Pass `auto_stop=True` to also stop the Profile on `close()`.
@@ -53,9 +54,6 @@ asyncio.run(main())
 
 ## Errors
 
-Every failure is an `IntentBaseError` (or subclass) that preserves the
-machine-readable `code` from the Profile Service:
-
 ```python
 from intent_base import launch_profile, ProfileAlreadyRunningError, IntentBaseError
 
@@ -67,14 +65,11 @@ except IntentBaseError as err:
     print(err.code, err.message, err.status)
 ```
 
-Codes: `PROFILE_NOT_FOUND`, `PROFILE_ALREADY_RUNNING`, `PROFILE_VALIDATION`,
-`PROXY_CHECK_FAILED`, `CHROMIUM_NOT_FOUND`, `CHROMIUM_LAUNCH_FAILED`,
-`CDP_ENDPOINT_TIMEOUT`, `CDP_CONNECT_FAILED`, `SERVICE_UNAVAILABLE`,
-`SERVICE_BAD_RESPONSE`, `REQUEST_TIMEOUT`.
-
-## Tests
+## Monorepo development
 
 ```bash
-pip install -e "sdks/python[dev]"
+pip install -e "sdks/python[dev,playwright]"
 python -m pytest sdks/python/tests
 ```
+
+See [docs/PUBLISH.md](../../docs/PUBLISH.md) for PyPI release steps.

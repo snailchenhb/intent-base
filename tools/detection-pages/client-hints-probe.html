@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>intent-base · client hints probe (F-011)</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        line-height: 1.5;
+        background: #0b0e14;
+        color: #d8dee9;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      p.note {
+        margin: 0 0 20px;
+        color: #8a93a6;
+        font-size: 12px;
+        max-width: 920px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        max-width: 920px;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 12px;
+        border-bottom: 1px solid #1c2230;
+        vertical-align: top;
+      }
+      th {
+        color: #8a93a6;
+        font-weight: 600;
+        width: 280px;
+      }
+      td {
+        word-break: break-word;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>intent-base · client hints probe (F-011)</h1>
+    <p class="note">
+      Local probe for UA / Client Hints version chain. Compare
+      userAgentData.fullVersionList and legacy userAgent against persona
+      uaMetadata.
+    </p>
+    <table id="out"><tbody></tbody></table>
+
+    <script>
+      function chromeMajorFromUa(ua) {
+        const m = ua.match(/Chrome\/(\d+)/);
+        return m ? Number.parseInt(m[1], 10) : null;
+      }
+
+      function majorFromFullVersionList(list) {
+        if (!list || !list.length) return null;
+        const chrome = list.find((b) => /Chrome|Chromium/i.test(b.brand));
+        if (!chrome) return null;
+        const m = String(chrome.version).match(/^(\d+)/);
+        return m ? Number.parseInt(m[1], 10) : null;
+      }
+
+      async function collectClientHints() {
+        const ua = navigator.userAgent;
+        const uaData = navigator.userAgentData;
+        const base = uaData
+          ? {
+              brands: uaData.brands,
+              mobile: uaData.mobile,
+              platform: uaData.platform,
+            }
+          : null;
+
+        let highEntropy = null;
+        let highEntropyError = null;
+        if (uaData) {
+          try {
+            highEntropy = await uaData.getHighEntropyValues([
+              "platform",
+              "platformVersion",
+              "architecture",
+              "bitness",
+              "model",
+              "fullVersionList",
+              "uaFullVersion",
+            ]);
+          } catch (e) {
+            highEntropyError = String(e);
+          }
+        }
+
+        const fullVersionList = highEntropy?.fullVersionList ?? null;
+        const uaMajor = chromeMajorFromUa(ua);
+        const hintsMajor = majorFromFullVersionList(fullVersionList);
+
+        return {
+          userAgent: ua,
+          appVersion: navigator.appVersion,
+          platform: navigator.platform,
+          uaData: base,
+          highEntropy,
+          highEntropyError,
+          derived: {
+            uaChromeMajor: uaMajor,
+            hintsChromeMajor: hintsMajor,
+            uaHintsMajorMatch:
+              uaMajor !== null && hintsMajor !== null
+                ? uaMajor === hintsMajor
+                : null,
+          },
+        };
+      }
+
+      function render(data) {
+        const tbody = document.querySelector("#out tbody");
+        tbody.replaceChildren();
+        for (const [k, v] of Object.entries(data)) {
+          const tr = document.createElement("tr");
+          const th = document.createElement("th");
+          th.textContent = k;
+          const td = document.createElement("td");
+          td.textContent =
+            typeof v === "object" && v !== null
+              ? JSON.stringify(v, null, 2)
+              : String(v);
+          tr.append(th, td);
+          tbody.append(tr);
+        }
+      }
+
+      window.__intentBaseCollect = collectClientHints;
+
+      collectClientHints().then(render);
+    </script>
+  </body>
+</html>

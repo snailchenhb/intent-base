@@ -10,18 +10,24 @@ import type { PageLike } from "../src/collect.js";
 class FakePage implements PageLike {
   private readonly evalQueue: unknown[];
   gotoThrows = false;
+  private gotoCount = 0;
 
   constructor(evalResults: unknown[] = []) {
     this.evalQueue = [...evalResults];
   }
 
   async goto(): Promise<unknown> {
-    if (this.gotoThrows) throw new Error("nav failed");
+    if (this.gotoThrows && this.gotoCount++ === 0) {
+      throw new Error("nav failed");
+    }
     return null;
   }
 
   async evaluate<T = unknown>(): Promise<T> {
-    return this.evalQueue.shift() as T;
+    if (this.evalQueue.length > 0) {
+      return this.evalQueue.shift() as T;
+    }
+    return true as T;
   }
 
   async screenshot(): Promise<unknown> {
@@ -41,6 +47,10 @@ class FakePage implements PageLike {
   }
 
   on(): void {
+    /* no-op */
+  }
+
+  removeAllListeners(): void {
     /* no-op */
   }
 }
@@ -88,24 +98,37 @@ function baseOptions(outputDir: string): RunOptions {
   };
 }
 
-test("runDetection writes a report with both local targets", async () => {
+function allLocalSuitePage(): FakePage {
+  const basicData = {
+    webdriver: false,
+    userAgent: "UA",
+    timezone: "America/New_York",
+  };
+  const cavData = {
+    canvas: { imageDataHash: "abc" },
+    audio: { channelHash: "def" },
+    webrtc: { localIpLeak: false },
+  };
+  const queue: unknown[] = [];
+  for (let i = 0; i < 7; i++) {
+    queue.push(true);
+    if (i === 0) queue.push(basicData);
+    else if (i === 1) queue.push(cavData);
+    else queue.push({});
+  }
+  return new FakePage(queue);
+}
+
+test("runDetection writes a report with all local targets", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "idr-run-"));
   try {
-    const basic = new FakePage([
-      true,
-      { webdriver: false, userAgent: "UA", timezone: "America/New_York" },
-    ]);
-    const cav = new FakePage([
-      true,
-      { canvas: { imageDataHash: "abc" }, audio: { channelHash: "def" }, webrtc: { localIpLeak: false } },
-    ]);
-    const fake = fakeLauncher([basic, cav]);
+    const fake = fakeLauncher([allLocalSuitePage()]);
 
     const { report, reportPath } = await runDetection(baseOptions(dir), {
       launch: fake.launcher,
     });
 
-    assert.equal(report.targets.length, 2);
+    assert.equal(report.targets.length, 7);
     assert.equal(report.summary.userAgent, "UA");
     assert.equal(report.summary.canvasHash, "abc");
     assert.equal(report.browser.pid, 4242);
@@ -121,19 +144,15 @@ test("runDetection writes a report with both local targets", async () => {
 test("a failing target still produces a partial report", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "idr-run-"));
   try {
-    const basic = new FakePage();
-    basic.gotoThrows = true;
-    const cav = new FakePage([
-      true,
-      { canvas: { imageDataHash: "abc" } },
-    ]);
-    const fake = fakeLauncher([basic, cav]);
+    const page = allLocalSuitePage();
+    page.gotoThrows = true;
+    const fake = fakeLauncher([page]);
 
     const { report } = await runDetection(baseOptions(dir), {
       launch: fake.launcher,
     });
 
-    assert.equal(report.targets.length, 2);
+    assert.equal(report.targets.length, 7);
     const basicResult = report.targets.find((t) => t.targetId === "basic");
     assert.ok(basicResult);
     assert.ok(basicResult!.errors.length > 0);
@@ -148,8 +167,7 @@ test("--keep-open leaves the browser connection open", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "idr-run-"));
   try {
     const fake = fakeLauncher([
-      new FakePage([false, {}]),
-      new FakePage([false, {}]),
+      new FakePage(Array.from({ length: 14 }, () => false)),
     ]);
     await runDetection({ ...baseOptions(dir), keepOpen: true }, {
       launch: fake.launcher,

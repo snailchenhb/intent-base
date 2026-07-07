@@ -183,6 +183,9 @@ export interface PersonaV1 {
   deviceMemory: number;
   canvasNoiseSeed: string;
   audioNoiseSeed: string;
+  fontsSeed: string;
+  webglVendor: string;
+  webglRenderer: string;
   webrtcPolicy: WebRtcPolicy;
 }
 
@@ -211,7 +214,16 @@ export interface LogReadResponse {
   totalBytes: number;
 }
 
-export type DetectionSuite = "basic" | "canvas-audio-webrtc" | "all";
+export type DetectionSuite =
+  | "basic"
+  | "canvas-audio-webrtc"
+  | "worker-webgl"
+  | "fonts"
+  | "hardware-deep"
+  | "client-hints"
+  | "locale"
+  | "p1-local"
+  | "all";
 
 export interface DetectionRunRequest {
   profileId: string;

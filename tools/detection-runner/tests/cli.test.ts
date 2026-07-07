@@ -73,12 +73,75 @@ test("resolveTargets builds local + external targets", () => {
     timeoutMs: 1000,
     detectionPagesDir: "/pages",
   });
-  assert.equal(targets.length, 3);
+  assert.equal(targets.length, 8);
   assert.equal(targets[0].id, "basic");
   assert.equal(targets[0].kind, "local");
   assert.ok(targets[0].url.startsWith("file://"));
   assert.equal(targets[1].id, "canvas-audio-webrtc");
-  assert.equal(targets[2].id, "external-0");
-  assert.equal(targets[2].kind, "external");
-  assert.equal(targets[2].url, "https://ext.example");
+  assert.equal(targets[2].id, "worker-webgl");
+  assert.equal(targets[3].id, "fonts");
+  assert.equal(targets[4].id, "hardware-deep");
+  assert.equal(targets[5].id, "client-hints");
+  assert.equal(targets[6].id, "locale");
+  assert.equal(targets[7].id, "external-0");
+  assert.equal(targets[7].kind, "external");
+  assert.equal(targets[7].url, "https://ext.example");
 });
+
+test("resolveTargets worker-webgl suite", () => {
+  const targets = resolveTargets({
+    suite: "worker-webgl",
+    timeoutMs: 1000,
+    detectionPagesDir: "/pages",
+  });
+  assert.equal(targets.length, 1);
+  assert.equal(targets[0].id, "worker-webgl");
+  assert.ok(targets[0].url.includes("worker-webgl-probe.html"));
+});
+
+test("parseRunArgs accepts worker-webgl suite", () => {
+  const { options } = parseRunArgs(["--profile", "p1", "--suite", "worker-webgl"]);
+  assert.equal(options.suite, "worker-webgl");
+});
+
+test("parseRunArgs accepts p1-local suite", () => {
+  const { options } = parseRunArgs(["--profile", "p1", "--suite", "p1-local"]);
+  assert.equal(options.suite, "p1-local");
+});
+
+test("resolveTargets p1-local suite", () => {
+  const targets = resolveTargets({
+    suite: "p1-local",
+    timeoutMs: 1000,
+    detectionPagesDir: "/pages",
+  });
+  assert.equal(targets.length, 4);
+  assert.deepEqual(
+    targets.map((t) => t.id),
+    ["fonts", "hardware-deep", "client-hints", "locale"],
+  );
+  assert.ok(targets[0].url.includes("fonts-probe.html"));
+});
+
+test("resolveTargets fonts suite", () => {
+  const targets = resolveTargets({
+    suite: "fonts",
+    timeoutMs: 1000,
+    detectionPagesDir: "/pages",
+  });
+  assert.equal(targets.length, 1);
+  assert.equal(targets[0].id, "fonts");
+  assert.ok(targets[0].url.includes("fonts-probe.html"));
+});
+
+test("resolveTargets uses http base when localPagesBaseUrl set", () => {
+  const targets = resolveTargets({
+    suite: "hardware-deep",
+    timeoutMs: 1000,
+    detectionPagesDir: "/pages",
+    localPagesBaseUrl: "http://127.0.0.1:8765",
+  });
+  assert.equal(targets[0].url, "http://127.0.0.1:8765/hardware-deep-probe.html");
+  assert.ok(!targets[0].url.startsWith("file:"));
+});
+

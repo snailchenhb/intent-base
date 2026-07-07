@@ -1,6 +1,6 @@
 [project]
-name = "intent-base"
-version = "0.1.0"
+name = "intent-base-sdk"
+version = "0.4.0"
 description = "intent-base Python SDK: launch isolated Profiles via the local Profile Service and drive them with Playwright over CDP."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -11,7 +11,7 @@ dependencies = [
 
 [project.optional-dependencies]
 playwright = ["playwright>=1.45"]
-dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21", "build>=1.2", "twine>=5"]
 
 [build-system]
 requires = ["hatchling"]

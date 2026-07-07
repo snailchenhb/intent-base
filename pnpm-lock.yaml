@@ -87,6 +87,25 @@ importers:
         specifier: ^5.5.4
         version: 5.9.3
 
+  validation/scripts:
+    dependencies:
+      '@intent-base/detection-runner':
+        specifier: workspace:*
+        version: link:../../tools/detection-runner
+      '@intent-base/sdk':
+        specifier: workspace:*
+        version: link:../../sdks/node
+      playwright:
+        specifier: ^1.45
+        version: 1.61.1
+    devDependencies:
+      '@types/node':
+        specifier: ^20.14.0
+        version: 20.19.43
+      typescript:
+        specifier: ^5.5.4
+        version: 5.9.3
+
 packages:
 
   '@babel/code-frame@7.29.7':

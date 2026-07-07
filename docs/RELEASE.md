@@ -153,6 +153,7 @@ Alpha 收尾：Full Go 签署 + 打包二进制含 F-008c / media devices。
 - [ ] README / GETTING_STARTED 中 `YOUR_ORG/intent-base` 替换为真实仓库 URL
 - [ ] 在社区 / 文档中链接 Releases 下载页
 - [ ] monorepo 内部：更新 `validation/p0_acceptance_report.md` 版本引用
+- [ ] SDK：见 [PUBLISH.md](PUBLISH.md) — `pnpm publish:sdk` dry-run，正式发版 `.\tools\publish-sdk.ps1 -Publish`
 
 ---
 

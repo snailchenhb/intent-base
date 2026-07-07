@@ -16,6 +16,15 @@ apps/desktop/src-tauri/gen
 # Runtime data (local only)
 runtime/*
 !runtime/.gitkeep
+runtime-ci*/
+!runtime-ci/.gitkeep
+
+# Release / pack artifacts (local only)
+*.tgz
+chromium-intentbase-*.zip
+tools/chromium-*.zip
+tools/detection-runner/reports/
+tools/detection-runner/validation/
 
 # Validation evidence (local only)
 reports/*
@@ -23,8 +32,15 @@ reports/*
 !reports/samples/
 !reports/samples/**
 
-# Internal validation (monorepo only — acceptance scripts, bug-fix notes, artifacts)
-validation/
+# Internal validation (artifacts local; scripts + ci config committed for monorepo)
+validation/*
+!validation/scripts/
+!validation/scripts/**
+!validation/ci/
+!validation/ci/**
+validation/artifacts/
+validation/**/node_modules/
+validation/scripts/dist/
 
 # Env
 .env

@@ -14,9 +14,30 @@ pnpm --filter @intent-base/detection-runner build
 
 ## Usage
 
+From the monorepo root (recommended):
+
 ```bash
-intent-detect run --profile profile_123 --suite all
+pnpm detect run --profile profile_123 --suite p1-local
 ```
+
+Or from `tools/detection-runner` after build:
+
+```bash
+pnpm detect run --profile profile_123 --suite all
+```
+
+Local probe pages are served over **`http://127.0.0.1:<port>/`** (not `file://`) so
+Dedicated / Shared / Service workers stay on a valid origin. Debug Chromium
+builds FATAL on `file://` + `blob:` workers (`service_worker_security_utils`).
+
+```bash
+node tools/detection-runner/dist/src/index.js run --profile profile_123 --suite all
+```
+
+> **Note:** `pnpm exec intent-detect` does not work from the repo root — the
+> `intent-detect` bin is declared on `@intent-base/detection-runner` but pnpm
+> does not link a package's own bin into its `.bin` folder. Use `pnpm detect`
+> or `node …/dist/src/index.js` instead.
 
 Options:
 
@@ -24,7 +45,10 @@ Options:
 --profile <id>               required
 --service-url <url>          default INTENT_BASE_SERVICE_URL or http://127.0.0.1:17390
 --output <dir>               default reports/<profile_id>/<timestamp>
---suite <name>               basic | canvas-audio-webrtc | all (default all)
+--suite <name>               basic | canvas-audio-webrtc | worker-webgl | fonts |
+                             hardware-deep | client-hints | locale | p1-local | all
+                             (default all)
+--preset <name>              p0-external | p1-external (repeatable)
 --url <url>                  extra external detection URL (repeatable)
 --preset <name>              external-site preset: p0-external (repeatable)
 --timeout-ms <ms>            per-target timeout (default 60000)

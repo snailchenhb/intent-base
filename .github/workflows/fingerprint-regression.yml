@@ -1,0 +1,76 @@
+name: Fingerprint regression (L2)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * *"
+  pull_request:
+    paths:
+      - "tools/detection-runner/**"
+      - "tools/detection-pages/**"
+      - "tools/ci/**"
+      - "validation/scripts/**"
+      - "validation/ci/**"
+      - "services/profile-service/**"
+      - ".github/workflows/fingerprint-regression.yml"
+
+concurrency:
+  group: fp-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: verify-regression + F-008
+    runs-on: [self-hosted, windows, intentbase]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip when validation/ missing
+        id: check
+        run: |
+          if (-not (Test-Path "validation/scripts/verify_fingerprint_regression.ts")) {
+            Write-Host "validation/ not present — skipping L2"
+            echo "skip=true" >> $env:GITHUB_OUTPUT
+          } else {
+            echo "skip=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Setup toolchain
+        if: steps.check.outputs.skip != 'true'
+        uses: ./.github/actions/setup-intentbase
+        with:
+          install-playwright: "true"
+
+      - name: Ensure Chromium
+        if: steps.check.outputs.skip != 'true'
+        run: ./tools/ci/ensure-chromium.ps1
+
+      - name: Start profile-service
+        if: steps.check.outputs.skip != 'true'
+        run: ./tools/ci/start-profile-service.ps1
+
+      - name: Fingerprint regression (gates 1–5)
+        if: steps.check.outputs.skip != 'true'
+        run: ./tools/ci/run-fingerprint-regression.ps1
+
+      - name: F-008 / media (gate 6)
+        if: steps.check.outputs.skip != 'true'
+        run: ./tools/ci/run-f008-media.ps1
+
+      - name: Upload artifacts
+        if: always() && steps.check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fingerprint-regression-${{ github.run_id }}
+          path: |
+            validation/artifacts/regression/**
+            validation/artifacts/f008-media/**
+            runtime-ci/logs/**
+          if-no-files-found: ignore
+
+      - name: Stop profile-service
+        if: always() && steps.check.outputs.skip != 'true'
+        run: ./tools/ci/stop-profile-service.ps1

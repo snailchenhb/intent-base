@@ -37,13 +37,19 @@
   Skip builds; zip/copy existing target/release/profile-service.exe and optional chromium zip.
 
 .PARAMETER SyncVersions
-  Rewrite version fields in package.json, Cargo.toml, and tauri.conf.json to match -Version.
+  Rewrite version fields in package.json, Cargo.toml, tauri.conf.json, and SDK packages to match -Version.
+
+.PARAMETER PublishSdk
+  After build, run tools/publish-sdk.ps1 (dry-run unless -PublishSdkLive).
+
+.PARAMETER PublishSdkLive
+  Pass -Publish to publish-sdk.ps1 (npm + PyPI upload; requires credentials).
 
 .EXAMPLE
   .\release.ps1 -Version 0.2.0
 
 .EXAMPLE
-  .\release.ps1 -Version 0.2.0 -SkipChromium -SkipDesktop
+  .\release.ps1 -Version 0.4.0 -SyncVersions -PublishSdk
 #>
 [CmdletBinding()]
 param(
@@ -55,7 +61,9 @@ param(
     [switch]$SkipTests,
     [switch]$SkipPreflight,
     [switch]$PackageOnly,
-    [switch]$SyncVersions
+    [switch]$SyncVersions,
+    [switch]$PublishSdk,
+    [switch]$PublishSdkLive
 )
 
 Set-StrictMode -Version Latest
@@ -202,7 +210,10 @@ function Set-ReleaseVersions {
         @{ Path = "apps/desktop/src-tauri/tauri.conf.json"; Pattern = '"version"\s*:\s*"[^"]+"'; Replace = "`"version`": `"$Version`"" },
         @{ Path = "Cargo.toml"; Pattern = '(\[workspace\.package\]\r?\nversion = ")[^"]+(")'; Replace = "`${1}$Version`${2}" },
         @{ Path = "services/profile-service/Cargo.toml"; Pattern = '(?m)^version = "[^"]+"'; Replace = "version = `"$Version`"" },
-        @{ Path = "apps/desktop/src-tauri/Cargo.toml"; Pattern = '(?m)^version = "[^"]+"'; Replace = "version = `"$Version`"" }
+        @{ Path = "apps/desktop/src-tauri/Cargo.toml"; Pattern = '(?m)^version = "[^"]+"'; Replace = "version = `"$Version`"" },
+        @{ Path = "sdks/node/package.json"; Pattern = '"version"\s*:\s*"[^"]+"'; Replace = "`"version`": `"$Version`"" },
+        @{ Path = "sdks/python/pyproject.toml"; Pattern = '(?m)^version = "[^"]+"'; Replace = "version = `"$Version`"" },
+        @{ Path = "sdks/python/intent_base/__init__.py"; Pattern = '__version__ = "[^"]+"'; Replace = "__version__ = `"$Version`"" }
     )
     foreach ($file in $files) {
         $path = Join-Path $RepoRoot $file.Path
@@ -418,4 +429,12 @@ Write-Host "Next steps (see docs/RELEASE.md):"
 Write-Host "  1. Review release-manifest.json and CHANGELOG.md"
 Write-Host "  2. git tag -a v$Version -m `"intent-base v$Version`""
 Write-Host "  3. gh release create v$Version --title `"v$Version`" --notes-file CHANGELOG.md dist/release/v$Version/*.zip dist/release/v$Version/*.exe"
+if ($PublishSdk -or $PublishSdkLive) {
+    Write-Host ""
+    Write-Host "SDK publish requested — running tools/publish-sdk.ps1 ..."
+    $publishArgs = @("-Version", $Version)
+    if ($PublishSdkLive) { $publishArgs += "-Publish" } else { $publishArgs += "-DryRun" }
+    & (Join-Path $PSScriptRoot "publish-sdk.ps1") @publishArgs
+    if ($LASTEXITCODE -ne 0) { throw "publish-sdk.ps1 failed with exit code $LASTEXITCODE" }
+}
 Write-Host ""

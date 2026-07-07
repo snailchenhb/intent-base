@@ -17,6 +17,29 @@ export interface PageLike {
   title(): Promise<string>;
   url(): string;
   on(event: string, handler: (arg: unknown) => void): void;
+  removeAllListeners?(event?: string): void;
+}
+
+/** Bot-detection sites intentionally call native APIs with no args to probe toString. */
+export function isNoisePageError(message: string): boolean {
+  return /Failed to execute '(sendBeacon|getUserMedia)' on 'Navigator'/.test(
+    message,
+  );
+}
+
+/** True when collection failed or left a serious error (ignoring known site noise). */
+export function targetCollectionFailed(result: PageCollectionResult): boolean {
+  if (result.data === null) return true;
+  return result.errors.some(
+    (e) =>
+      !isNoisePageError(e) &&
+      !e.startsWith("fullPage screenshot failed, used viewport fallback"),
+  );
+}
+
+function detachPageListeners(page: PageLike): void {
+  page.removeAllListeners?.("console");
+  page.removeAllListeners?.("pageerror");
 }
 
 export interface PageCollectionResult {
@@ -85,7 +108,7 @@ export async function collectTarget(
   const consoleLines: string[] = [];
   const errors: string[] = [];
 
-  page.on("console", (msg: unknown) => {
+  const onConsole = (msg: unknown) => {
     try {
       const m = msg as { type?: () => string; text?: () => string };
       const type = typeof m.type === "function" ? m.type() : "log";
@@ -94,10 +117,13 @@ export async function collectTarget(
     } catch {
       consoleLines.push(String(msg));
     }
-  });
-  page.on("pageerror", (err: unknown) => {
+  };
+  const onPageError = (err: unknown) => {
     errors.push(err instanceof Error ? err.message : String(err));
-  });
+  };
+
+  page.on("console", onConsole);
+  page.on("pageerror", onPageError);
 
   let data: unknown = null;
   let title = "";
@@ -168,6 +194,8 @@ export async function collectTarget(
     }
   } catch (err) {
     errors.push(err instanceof Error ? err.message : String(err));
+  } finally {
+    detachPageListeners(page);
   }
 
   const finishedAt = new Date().toISOString();
