@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://intent-base.dev/schemas/profile-bundle.schema.v1.json",
+  "title": "intent-base Profile Bundle v1",
+  "type": "object",
+  "required": ["schemaVersion", "exportedAt", "profiles"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "profiles": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/profileEntry" }
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "includeUserData": { "type": "boolean", "default": false },
+        "includeReports": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "profileEntry": {
+      "type": "object",
+      "required": ["id", "name", "seed", "persona"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^profile_[a-f0-9]{32}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "seed": { "type": "string", "minLength": 1 },
+        "remark": { "type": "string", "maxLength": 512 },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "persona": { "type": "object" },
+        "proxy": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

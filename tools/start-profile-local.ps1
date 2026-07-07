@@ -53,12 +53,33 @@ Write-Host "  data:     $DataDir"
 Write-Host "  chromium: $ChromeExe"
 Write-Host "  url:      $ServiceUrl"
 
-Start-Process -FilePath $Exe -WorkingDirectory $RepoRoot -WindowStyle Hidden
-Start-Sleep -Seconds 3
+$logDir = Join-Path $DataDir "logs"
+New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+$logPath = Join-Path $logDir "profile-service.log"
+$errPath = "${logPath}.err"
 
-try {
-    Invoke-RestMethod -Uri "$ServiceUrl/api/v1/health" -TimeoutSec 15 | Out-Null
-    Write-Host "profile-service ready at $ServiceUrl" -ForegroundColor Green
-} catch {
-    throw "profile-service health check failed: $_"
+$proc = Start-Process -FilePath $Exe `
+    -WorkingDirectory $RepoRoot `
+    -PassThru -WindowStyle Hidden `
+    -RedirectStandardOutput $logPath `
+    -RedirectStandardError $errPath
+
+$deadline = (Get-Date).AddSeconds(60)
+while ((Get-Date) -lt $deadline) {
+    try {
+        $resp = Invoke-WebRequest -Uri "$ServiceUrl/api/v1/health" -UseBasicParsing -TimeoutSec 5
+        if ($resp.StatusCode -eq 200) {
+            Write-Host "profile-service ready (pid $($proc.Id)) at $ServiceUrl" -ForegroundColor Green
+            exit 0
+        }
+    } catch {
+        if ($proc.HasExited) {
+            Get-Content -LiteralPath $logPath, $errPath -Tail 40 -ErrorAction SilentlyContinue
+            throw "profile-service exited before becoming ready (code $($proc.ExitCode))"
+        }
+        Start-Sleep -Seconds 1
+    }
 }
+
+Get-Content -LiteralPath $logPath, $errPath -Tail 40 -ErrorAction SilentlyContinue
+throw "profile-service health check timed out after 60s (see $logPath)"

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://intent-base.dev/schemas/profile-template.schema.v1.json",
+  "title": "ProfileTemplateV1",
+  "type": "object",
+  "required": ["schemaVersion", "id", "name", "description", "seed", "persona", "builtin"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "description": { "type": "string", "maxLength": 512 },
+    "seed": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "persona": { "$ref": "./persona.schema.v1.json" },
+    "proxy": { "type": ["object", "null"] },
+    "builtin": { "type": "boolean" },
+    "updatedAt": { "type": ["string", "null"], "format": "date-time" }
+  },
+  "additionalProperties": false
+}

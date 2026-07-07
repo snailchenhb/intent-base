@@ -16,6 +16,7 @@ export interface PageLike {
   content(): Promise<string>;
   title(): Promise<string>;
   url(): string;
+  isClosed?(): boolean;
   on(event: string, handler: (arg: unknown) => void): void;
   removeAllListeners?(event?: string): void;
 }
@@ -166,16 +167,21 @@ export async function collectTarget(
     if (options.screenshot !== false) {
       const abs = artifacts.screenshotPath(target.id);
       try {
-        // Heavy dynamic sites can make a fullPage screenshot hang (waiting for
-        // fonts / continuous layout). Fall back to a viewport screenshot so the
-        // run still archives visible evidence instead of nothing.
+        // External sites: viewport-only. fullPage triggers extra layout work and,
+        // with persona-bound debug Chromium, CDP-driven resize during layout can
+        // hit a Blink line_breaker DCHECK (STATUS_BREAKPOINT).
+        const fullPage = target.kind === "local";
         try {
-          await page.screenshot({ path: abs, fullPage: true });
+          await page.screenshot({ path: abs, fullPage });
         } catch (fullPageErr) {
-          await page.screenshot({ path: abs, fullPage: false });
-          errors.push(
-            `fullPage screenshot failed, used viewport fallback: ${String(fullPageErr)}`,
-          );
+          if (fullPage) {
+            await page.screenshot({ path: abs, fullPage: false });
+            errors.push(
+              `fullPage screenshot failed, used viewport fallback: ${String(fullPageErr)}`,
+            );
+          } else {
+            throw fullPageErr;
+          }
         }
         screenshotPath = artifacts.recordScreenshot(target.id);
         artifacts.trackScreenshot(screenshotPath);

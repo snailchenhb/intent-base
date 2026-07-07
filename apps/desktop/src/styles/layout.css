@@ -340,3 +340,77 @@
   gap: 8px;
   margin-top: 16px;
 }
+
+/* v1.0.0 dashboard / bundle dialogs */
+.trend-chart__row {
+  display: grid;
+  grid-template-columns: 140px 1fr 120px;
+  gap: 12px;
+  align-items: end;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.trend-chart__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-height: 56px;
+}
+
+.trend-chart__bar {
+  width: 10px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+
+.trend-chart__bar--failed {
+  background: #c0392b;
+}
+
+.trend-chart__bar--partial {
+  background: #d68910;
+}
+
+.trend-chart__bar--success {
+  background: #27ae60;
+}
+
+.export-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 12px 0;
+}
+
+.export-list__item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.compare-panel__pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 12px;
+}
+
+.onboarding__card {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.onboarding__step {
+  margin-top: 16px;
+}
+
+.onboarding__ok {
+  color: #27ae60;
+  font-weight: 500;
+}

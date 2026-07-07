@@ -1,6 +1,8 @@
 # intent-base
 
-**本地浏览器身份平台 · v0.4.0**
+**本地浏览器身份平台 · v1.0.0**
+
+> English: [README.en.md](README.en.md)
 
 intent-base 是一套面向 AI Agent 与 Web 自动化的**本地浏览器身份运行时**：用可复现的 **Persona（指纹人格）**、隔离的 **Profile（会话身份）** 和补丁版 **Chromium 内核**，让 Playwright / Puppeteer 脚本在真实网页上更稳定、更不易被检测。
 

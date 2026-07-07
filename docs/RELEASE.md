@@ -10,13 +10,19 @@
 
 ```powershell
 cd tools
-.\release.ps1 -Version 0.2.0
+.\release.ps1 -Version 1.0.0 -SyncVersions -BuildInstaller -GenerateSbom
 ```
 
 或在根目录：
 
 ```powershell
-pnpm release
+pnpm release -- -Version 1.0.0 -SyncVersions -BuildInstaller -GenerateSbom
+```
+
+旧版示例：
+
+```powershell
+.\release.ps1 -Version 0.2.0
 ```
 
 ### 常用参数
@@ -30,6 +36,8 @@ pnpm release
 | `-SkipDesktop` | 跳过 Tauri 安装包（仅构建 profile-service） |
 | `-SkipTests` | 跳过 `cargo test` / `pnpm test` |
 | `-SyncVersions` | 同步 `package.json` / `Cargo.toml` / `tauri.conf.json` 中的版本号 |
+| `-BuildInstaller` | 构建统一安装包 `intent-base-setup-v<Version>-win64.exe` |
+| `-GenerateSbom` | 生成 SBOM 并写入 release-manifest |
 | `-SkipPreflight` | 跳过 git 预检 |
 | `-PackageOnly` | 仅打包已有 `target/release/profile-service.exe` 与仓库内 chromium zip（跳过全部构建） |
 
@@ -42,6 +50,8 @@ pnpm release
 | `profile-service-v<Version>-win64.zip` | `cargo build --release -p profile-service` |
 | `intent-base-desktop-v<Version>-win64-setup.exe` | `pnpm build:desktop`（NSIS 安装包） |
 | `chromium-intentbase-v<Version>-win64.zip` | `pack-chromium.ps1` |
+| `intent-base-setup-v<Version>-win64.exe` | `-BuildInstaller`（统一安装包） |
+| `sbom.spdx.json` / `sbom-*.cdx.json` | `-GenerateSbom` |
 | `release-manifest.json` | 产物清单 + SHA256 |
 
 ### 仅打包已有产物

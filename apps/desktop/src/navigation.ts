@@ -7,7 +7,8 @@ export type AppPage =
   | { name: "reports"; profileId?: string }
   | { name: "report"; profileId: string; reportId: string }
   | { name: "logs"; profileId?: string }
-  | { name: "settings" };
+  | { name: "settings" }
+  | { name: "onboarding" };
 
 export type Navigate = (page: AppPage) => void;
 
@@ -28,5 +29,7 @@ export function sectionForPage(page: AppPage): NavSection {
       return "logs";
     case "settings":
       return "settings";
+    case "onboarding":
+      return "dashboard";
   }
 }

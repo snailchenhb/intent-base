@@ -194,6 +194,131 @@ export interface ApiErrorBody {
   message: string;
 }
 
+// --- v1.0.0: profile bundle import/export (Profile Service HTTP) ---
+
+export interface ProfileBundleV1 {
+  schemaVersion: number;
+  exportedAt: string;
+  profiles: BundleProfileEntry[];
+  options?: {
+    includeUserData?: boolean;
+    includeReports?: boolean;
+  };
+}
+
+export interface BundleProfileEntry {
+  id: string;
+  name: string;
+  seed: string;
+  remark?: string | null;
+  tags: string[];
+  persona: PersonaV1;
+  proxy?: ProxyConfigRequest | null;
+}
+
+export type ImportConflictStrategy = "skip" | "rename" | "replace";
+
+export interface ImportProfilesRequest {
+  bundle: ProfileBundleV1;
+  strategy?: ImportConflictStrategy;
+}
+
+export interface ImportPreviewResponse {
+  toCreate: number;
+  toSkip: number;
+  toReplace: number;
+  conflicts: Array<{ sourceId: string; reason: string }>;
+  needsRegeneration: string[];
+}
+
+export interface ImportProfilesResponse {
+  created: ProfileDetail[];
+  skipped: string[];
+  replaced: string[];
+  needsRegeneration: string[];
+}
+
+// --- v1.0.0: reports index (Profile Service HTTP) ---
+
+export interface ReportIndexEntry {
+  id: string;
+  profileId: string;
+  createdAt: string;
+  suite: string;
+  status: ReportStatus;
+  canvasHash?: string | null;
+  audioHash?: string | null;
+  webrtcLocalIpLeak?: boolean | null;
+  errorCount: number;
+  targetOk: number;
+  targetTotal: number;
+}
+
+export interface ReportListResponse {
+  items: ReportIndexEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ReportCompareResponse {
+  baseline: string;
+  current: string;
+  changed: boolean;
+  changes: ReportChange[];
+}
+
+// --- v1.0.0: profile templates (PR4) ---
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  description: string;
+  seed: string;
+  tags: string[];
+  builtin: boolean;
+  updatedAt?: string | null;
+}
+
+export interface TemplateListResponse {
+  items: TemplateSummary[];
+}
+
+export interface CreateFromTemplateRequest {
+  templateId: string;
+  name?: string;
+  remark?: string | null;
+  tags?: string[];
+}
+
+export interface SaveTemplateRequest {
+  profileId: string;
+  id?: string;
+  name?: string;
+  description?: string;
+}
+
+export interface ProfileTemplateV1 {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  description: string;
+  seed: string;
+  tags: string[];
+  persona: PersonaV1;
+  proxy?: ProxyConfigRequest | null;
+  builtin: boolean;
+  updatedAt?: string | null;
+}
+
+export interface SaveTemplateResponse {
+  template: ProfileTemplateV1;
+}
+
+export interface CreateFromTemplateResponse {
+  profile: ProfileDetail;
+}
+
 // --- Stage 9: logs / reports / detection / settings (served by Tauri) ---
 
 export type LogKind = "service" | "browser" | "detection";

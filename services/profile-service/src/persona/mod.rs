@@ -9,6 +9,7 @@ pub mod consistency;
 pub mod distributions;
 pub mod generator;
 pub mod hash;
+pub mod migrate;
 pub mod model;
 pub mod schema;
 pub mod validator;

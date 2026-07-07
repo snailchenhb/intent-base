@@ -90,7 +90,12 @@ export async function launchProfile(
 
   let browser: any;
   try {
-    browser = await playwright.chromium.connectOverCDP(endpoint);
+    // Persona-bound Chromium derives viewport from launch args; CDP device-metrics
+    // emulation during layout can crash debug builds (Blink line_breaker DCHECK).
+    browser = await playwright.chromium.connectOverCDP(endpoint, {
+      viewport: null,
+      noDefaults: true,
+    });
   } catch (cause) {
     throw new CdpConnectError(
       "CDP_CONNECT_FAILED",

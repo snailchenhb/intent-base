@@ -13,6 +13,7 @@ use intent_base_types::PersonaV1;
 
 use crate::error::ServiceError;
 use crate::persona::hash::persona_hash;
+use crate::persona::migrate::parse_persona_json;
 
 /// Write `persona` to `path` atomically and return its canonical `persona_hash`.
 pub fn write_persona_snapshot(path: &Path, persona: &PersonaV1) -> Result<String, ServiceError> {
@@ -41,12 +42,12 @@ pub fn write_persona_snapshot(path: &Path, persona: &PersonaV1) -> Result<String
     Ok(hash)
 }
 
-/// Read and parse `persona.json`. Fails on a missing file, malformed JSON, or a
-/// persona that doesn't match the v1 shape (e.g. a stage 1 placeholder).
+/// Read and parse `persona.json`. Legacy files missing newer v1 fields (e.g.
+/// `fontsSeed`, WebGL identity) are filled deterministically from the seed.
 pub fn read_persona_snapshot(path: &Path) -> Result<PersonaV1, ServiceError> {
     let bytes = fs::read(path)
         .map_err(|err| ServiceError::PersonaReadFailed(format!("{}: {err}", path.display())))?;
-    serde_json::from_slice(&bytes)
+    parse_persona_json(&bytes)
         .map_err(|err| ServiceError::PersonaReadFailed(format!("{}: {err}", path.display())))
 }
 

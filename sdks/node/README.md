@@ -5,6 +5,8 @@ Playwright (default) or Puppeteer over CDP. The SDK only calls the Profile
 Service HTTP API and connects to the CDP endpoint the service returns — it never
 launches Chromium itself and never passes isolation-critical browser args.
 
+**API reference:** [docs/API.md](../../docs/API.md) · [docs/openapi.yaml](../../docs/openapi.yaml)
+
 ## Install (npm)
 
 Requires a running [intent-base](https://github.com/YOUR_ORG/intent-base) Profile Service (default `http://127.0.0.1:17390`) and a patched Chromium started by the service — not system Chrome.

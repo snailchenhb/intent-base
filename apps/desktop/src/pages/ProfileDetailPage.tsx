@@ -6,6 +6,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LoadingBlock } from "../components/LoadingBlock";
 import { PersonaSummaryCard } from "../components/PersonaSummaryCard";
 import { ProfileActions } from "../components/ProfileActions";
+import { SaveTemplateDialog } from "../components/SaveTemplateDialog";
 import { ProfileRuntimeBadge } from "../components/ProfileRuntimeBadge";
 import { ProxyConfigForm } from "../components/ProxyConfigForm";
 import { PathField } from "../components/PathField";
@@ -33,6 +34,7 @@ export function ProfileDetailPage({ profileId, tab, navigate }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -110,12 +112,20 @@ export function ProfileDetailPage({ profileId, tab, navigate }: Props) {
         <div className="card">
           <div className="card__header">
             <h3>基础信息</h3>
-            <button
-              className="btn btn--ghost btn--sm"
-              onClick={() => setEditing(true)}
-            >
-              编辑
-            </button>
+            <div className="dashboard__actions">
+              <button
+                className="btn btn--ghost btn--sm"
+                onClick={() => setSaveTemplateOpen(true)}
+              >
+                另存为模板
+              </button>
+              <button
+                className="btn btn--ghost btn--sm"
+                onClick={() => setEditing(true)}
+              >
+                编辑
+              </button>
+            </div>
           </div>
           <dl className="kv">
             <dt>备注</dt>
@@ -199,6 +209,13 @@ export function ProfileDetailPage({ profileId, tab, navigate }: Props) {
           onCancel={() => setEditing(false)}
         />
       )}
+
+      <SaveTemplateDialog
+        profileId={detail.id}
+        profileName={detail.name}
+        open={saveTemplateOpen}
+        onClose={() => setSaveTemplateOpen(false)}
+      />
     </section>
   );
 }

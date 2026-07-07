@@ -45,6 +45,13 @@
 .PARAMETER PublishSdkLive
   Pass -Publish to publish-sdk.ps1 (npm + PyPI upload; requires credentials).
 
+.PARAMETER BuildInstaller
+  After release artifacts are collected, run tools/installer/build.ps1 to produce
+  intent-base-setup-v<Version>-win64.exe (requires NSIS).
+
+.PARAMETER GenerateSbom
+  Run tools/sbom.ps1 and attach SBOM artifacts to release-manifest.json.
+
 .EXAMPLE
   .\release.ps1 -Version 0.2.0
 
@@ -63,7 +70,9 @@ param(
     [switch]$PackageOnly,
     [switch]$SyncVersions,
     [switch]$PublishSdk,
-    [switch]$PublishSdkLive
+    [switch]$PublishSdkLive,
+    [switch]$BuildInstaller,
+    [switch]$GenerateSbom
 )
 
 Set-StrictMode -Version Latest
@@ -411,6 +420,33 @@ foreach ($i in 0..($manifest.artifacts.Count - 1)) {
     }
 }
 
+if ($GenerateSbom) {
+    Write-Step "Generating SBOM (-GenerateSbom)"
+    $sbomScript = Join-Path $PSScriptRoot "sbom.ps1"
+    & $sbomScript -Version $Version -OutputDir $OutputDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "sbom.ps1 failed with exit code $LASTEXITCODE"
+    }
+    foreach ($sbomName in @("sbom-node.cdx.json", "sbom-rust.cdx.json", "sbom.spdx.json")) {
+        $sbomPath = Join-Path $OutputDir $sbomName
+        if (Test-Path -LiteralPath $sbomPath) {
+            $manifest.artifacts += @{
+                name   = $sbomName
+                path   = $sbomPath
+                sha256 = $null
+                bytes  = (Get-Item -LiteralPath $sbomPath).Length
+            }
+        }
+    }
+    foreach ($i in 0..($manifest.artifacts.Count - 1)) {
+        $path = $manifest.artifacts[$i].path
+        if ($path -and (Test-Path -LiteralPath $path) -and -not $manifest.artifacts[$i].sha256) {
+            $hash = Get-FileHash -LiteralPath $path -Algorithm SHA256
+            $manifest.artifacts[$i].sha256 = $hash.Hash.ToLowerInvariant()
+        }
+    }
+}
+
 $manifest.finishedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 $manifestPath = Join-Path $OutputDir "release-manifest.json"
 $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
@@ -429,6 +465,26 @@ Write-Host "Next steps (see docs/RELEASE.md):"
 Write-Host "  1. Review release-manifest.json and CHANGELOG.md"
 Write-Host "  2. git tag -a v$Version -m `"intent-base v$Version`""
 Write-Host "  3. gh release create v$Version --title `"v$Version`" --notes-file CHANGELOG.md dist/release/v$Version/*.zip dist/release/v$Version/*.exe"
+if ($BuildInstaller) {
+    Write-Host ""
+    Write-Step "Building unified installer (-BuildInstaller)"
+    $installerScript = Join-Path $PSScriptRoot "installer\build.ps1"
+    & $installerScript -Version $Version -ReleaseDir $OutputDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "installer/build.ps1 failed with exit code $LASTEXITCODE"
+    }
+    $unified = Join-Path $OutputDir "intent-base-setup-v$Version-win64.exe"
+    if (Test-Path -LiteralPath $unified) {
+        $manifest.artifacts += @{
+            name   = "intent-base-setup-v$Version-win64.exe"
+            path   = $unified
+            sha256 = $null
+            bytes  = (Get-Item -LiteralPath $unified).Length
+        }
+        $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+        Write-Host "  unified installer: $unified" -ForegroundColor DarkGray
+    }
+}
 if ($PublishSdk -or $PublishSdkLive) {
     Write-Host ""
     Write-Host "SDK publish requested — running tools/publish-sdk.ps1 ..."

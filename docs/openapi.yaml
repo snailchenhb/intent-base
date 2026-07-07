@@ -1,0 +1,295 @@
+openapi: 3.1.0
+info:
+  title: intent-base Profile Service API
+  version: 1.0.0
+  description: Local Profile Service REST API (default http://127.0.0.1:17390/api/v1)
+servers:
+  - url: http://127.0.0.1:17390/api/v1
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+  /profiles:
+    get:
+      summary: List profiles
+      responses:
+        "200":
+          description: Profile list
+    post:
+      summary: Create profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProfileRequest"
+      responses:
+        "201":
+          description: Created
+  /profiles/from-template:
+    post:
+      summary: Create profile from template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFromTemplateRequest"
+      responses:
+        "201":
+          description: Created
+  /profiles/export:
+    get:
+      summary: Export profile bundle
+      parameters:
+        - name: ids
+          in: query
+          schema:
+            type: string
+          description: Comma-separated profile ids (omit for all)
+      responses:
+        "200":
+          description: Bundle JSON
+  /profiles/import:
+    post:
+      summary: Import profile bundle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportProfilesRequest"
+      responses:
+        "200":
+          description: Import result
+  /profiles/import/preview:
+    post:
+      summary: Preview import conflicts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileBundleV1"
+      responses:
+        "200":
+          description: Preview
+  /profiles/{profileId}:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+    get:
+      summary: Get profile
+      responses:
+        "200":
+          description: Profile detail
+    patch:
+      summary: Update profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Updated
+    delete:
+      summary: Delete profile
+      responses:
+        "204":
+          description: Deleted
+  /profiles/{profileId}/launch:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+    post:
+      summary: Launch browser
+      responses:
+        "200":
+          description: Launch result with CDP endpoint
+  /profiles/{profileId}/stop:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+    post:
+      summary: Stop browser
+      responses:
+        "200":
+          description: Stopped
+  /profiles/{profileId}/status:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+    get:
+      summary: Runtime status
+      responses:
+        "200":
+          description: Status
+  /profiles/{profileId}/persona:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+    get:
+      summary: Get persona JSON
+      responses:
+        "200":
+          description: Persona
+  /profiles/{profileId}/proxy:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+    get:
+      summary: Get proxy config
+      responses:
+        "200":
+          description: Proxy or null
+    put:
+      summary: Upsert proxy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProxyConfigRequest"
+      responses:
+        "200":
+          description: Saved
+    delete:
+      summary: Remove proxy
+      responses:
+        "204":
+          description: Removed
+  /templates:
+    get:
+      summary: List templates
+      responses:
+        "200":
+          description: Template list
+    post:
+      summary: Save profile as template
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveTemplateRequest"
+      responses:
+        "201":
+          description: Saved
+  /templates/{templateId}:
+    parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get template
+      responses:
+        "200":
+          description: Template detail
+  /reports:
+    get:
+      summary: List detection reports
+      parameters:
+        - name: profileId
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Report index
+  /reports/compare:
+    get:
+      summary: Compare two report runs
+      parameters:
+        - name: profileId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: runA
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: runB
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Diff
+components:
+  parameters:
+    ProfileId:
+      name: profileId
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    CreateProfileRequest:
+      type: object
+      required: [name, tags]
+      properties:
+        name: { type: string }
+        remark: { type: string }
+        tags: { type: array, items: { type: string } }
+        seed: { type: string }
+    UpdateProfileRequest:
+      type: object
+      properties:
+        name: { type: string }
+        remark: { type: string }
+        tags: { type: array, items: { type: string } }
+    CreateFromTemplateRequest:
+      type: object
+      required: [templateId]
+      properties:
+        templateId: { type: string }
+        name: { type: string }
+        remark: { type: string, nullable: true }
+        tags: { type: array, items: { type: string } }
+    SaveTemplateRequest:
+      type: object
+      required: [profileId]
+      properties:
+        profileId: { type: string }
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+    ImportProfilesRequest:
+      type: object
+      required: [bundle]
+      properties:
+        bundle:
+          $ref: "#/components/schemas/ProfileBundleV1"
+        strategy:
+          type: string
+          enum: [skip, rename, replace]
+    ProfileBundleV1:
+      type: object
+      required: [schemaVersion, exportedAt, profiles]
+      properties:
+        schemaVersion: { type: integer }
+        exportedAt: { type: string, format: date-time }
+        profiles: { type: array, items: { type: object } }
+    ProxyConfigRequest:
+      type: object
+      properties:
+        proxyType: { type: string, enum: [http, https, socks5] }
+        host: { type: string }
+        port: { type: integer }
+        username: { type: string, nullable: true }
+        password: { type: string }
+        bypassList: { type: array, items: { type: string } }
+    ApiError:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }

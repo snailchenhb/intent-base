@@ -10,17 +10,25 @@ import type { PageLike } from "../src/collect.js";
 class FakePage implements PageLike {
   private readonly evalQueue: unknown[];
   gotoThrows = false;
-  private gotoCount = 0;
+  private probeGotoCount = 0;
+  closed = false;
 
   constructor(evalResults: unknown[] = []) {
     this.evalQueue = [...evalResults];
   }
 
-  async goto(): Promise<unknown> {
-    if (this.gotoThrows && this.gotoCount++ === 0) {
+  async goto(url: string): Promise<unknown> {
+    if (url === "about:blank") {
+      return null;
+    }
+    if (this.gotoThrows && this.probeGotoCount++ === 0) {
       throw new Error("nav failed");
     }
     return null;
+  }
+
+  isClosed(): boolean {
+    return this.closed;
   }
 
   async evaluate<T = unknown>(): Promise<T> {
@@ -72,6 +80,9 @@ function fakeLauncher(pages: FakePage[]): FakeLaunch {
       browserLogPath: "l",
     },
     page: pages[0],
+    browser: {
+      pages: async () => pages.filter((page) => !page.closed),
+    },
     context: {
       newPage: async () => pages[idx++] ?? new FakePage(),
     },
@@ -158,6 +169,44 @@ test("a failing target still produces a partial report", async () => {
     assert.ok(basicResult!.errors.length > 0);
     assert.ok(report.summary.errors.some((e) => e.startsWith("basic:")));
     assert.equal(report.summary.canvasHash, "abc");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("detached frame on first target is recovered via a fresh page", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "idr-run-"));
+  try {
+    class DetachedOncePage extends FakePage {
+      private probeNavCount = 0;
+
+      override async goto(url: string): Promise<unknown> {
+        if (url === "about:blank") {
+          return null;
+        }
+        if (this.probeNavCount++ === 0) {
+          this.closed = true;
+          throw new Error("Navigating frame was detached");
+        }
+        return super.goto(url);
+      }
+    }
+
+    const fresh = allLocalSuitePage();
+    const fake = fakeLauncher([new DetachedOncePage(), fresh]);
+
+    const { report } = await runDetection(baseOptions(dir), {
+      launch: fake.launcher,
+    });
+
+    const basicResult = report.targets.find((t) => t.targetId === "basic");
+    assert.ok(basicResult);
+    assert.equal((basicResult!.data as { userAgent?: string }).userAgent, "UA");
+    assert.equal(report.summary.userAgent, "UA");
+    assert.equal(
+      report.summary.errors.filter((e) => /detached/i.test(e)).length,
+      0,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

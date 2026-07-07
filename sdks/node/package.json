@@ -1,6 +1,6 @@
 {
   "name": "@intent-base/sdk",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "Launch isolated browser Profiles via the local Profile Service and drive them with Playwright or Puppeteer over CDP.",
   "license": "MIT",
   "type": "module",

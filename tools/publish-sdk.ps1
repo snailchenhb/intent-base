@@ -134,9 +134,50 @@ function Invoke-Npm {
     Push-Location $WorkingDirectory
     try {
         & $npm @Arguments
-        if ($LASTEXITCODE -ne 0) { throw "npm failed: $Arguments" }
+        if ($LASTEXITCODE -ne 0) { throw "npm failed: $($Arguments -join ' ')" }
     } finally {
         Pop-Location
+    }
+}
+
+function Test-NpmVersionPublished {
+    param([string]$Package, [string]$Version)
+    $npm = Get-Npm
+    & $npm view "${Package}@${Version}" version 2>$null | Out-Null
+    return $LASTEXITCODE -eq 0
+}
+
+function Test-PypiVersionPublished {
+    param([string]$Package, [string]$Version)
+    try {
+        $resp = Invoke-RestMethod -Uri "https://pypi.org/pypi/$Package/json" -TimeoutSec 15
+        return $null -ne $resp.releases.$Version
+    } catch {
+        return $false
+    }
+}
+
+function Invoke-NpmPublishStep {
+    param(
+        [string]$NodeDir,
+        [string]$Version,
+        [switch]$Publish
+    )
+    $package = "@intent-base/sdk"
+    if (Test-NpmVersionPublished -Package $package -Version $Version) {
+        Write-Host "  npm: $package@$Version already published — skipping" -ForegroundColor Yellow
+        return
+    }
+
+    try {
+        Invoke-Npm -Arguments @("publish", "--access", "public", "--dry-run") -WorkingDirectory $NodeDir
+    } catch {
+        Write-Host "  npm dry-run skipped ($($_.Exception.Message))" -ForegroundColor DarkGray
+    }
+
+    if ($Publish) {
+        Write-Step "npm publish (live)"
+        Invoke-Npm -Arguments @("publish", "--access", "public") -WorkingDirectory $NodeDir
     }
 }
 
@@ -193,11 +234,7 @@ if (-not $SkipNode) {
     $nodeDir = Join-Path $RepoRoot "sdks\node"
     Get-ChildItem -Path $nodeDir -Filter "*.tgz" -ErrorAction SilentlyContinue | Remove-Item -Force
     Invoke-Npm -Arguments @("pack") -WorkingDirectory $nodeDir
-    Invoke-Npm -Arguments @("publish", "--access", "public", "--dry-run") -WorkingDirectory $nodeDir
-    if ($Publish) {
-        Write-Step "npm publish (live)"
-        Invoke-Npm -Arguments @("publish", "--access", "public") -WorkingDirectory $nodeDir
-    }
+    Invoke-NpmPublishStep -NodeDir $nodeDir -Version $Version -Publish:$Publish
 }
 
 if (-not $SkipPython) {
@@ -209,7 +246,10 @@ if (-not $SkipPython) {
     }
     Invoke-Python -Arguments @("-m", "build") -WorkingDirectory $pyDir
     Invoke-Python -Arguments @("-m", "twine", "check", "dist/*") -WorkingDirectory $pyDir
-    if ($Publish) {
+    $pypiPackage = "intent-base-sdk"
+    if (Test-PypiVersionPublished -Package $pypiPackage -Version $Version) {
+        Write-Host "  PyPI: $pypiPackage@$Version already published — skipping" -ForegroundColor Yellow
+    } elseif ($Publish) {
         Write-Step "twine upload (live)"
         Invoke-Python -Arguments @("-m", "twine", "upload", "dist/*") -WorkingDirectory $pyDir
     }

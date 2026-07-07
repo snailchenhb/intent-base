@@ -7,6 +7,10 @@ import { ProfileTable } from "../components/ProfileTable";
 import type { Navigate } from "../navigation";
 import { useProfileRuntimePolling } from "../state/polling";
 import { ProfileCreatePage } from "./ProfileCreatePage";
+import {
+  ProfileExportDialog,
+  ProfileImportPage,
+} from "../components/ProfileBundleDialog";
 
 interface Props {
   navigate: Navigate;
@@ -26,6 +30,8 @@ export function ProfileListPage({ navigate }: Props) {
   const [items, setItems] = useState<ProfileSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<ProfileStatus | "all">(
@@ -111,6 +117,12 @@ export function ProfileListPage({ navigate }: Props) {
           ))}
         </select>
         <div className="toolbar__spacer" />
+        <button className="btn btn--ghost" onClick={() => setImportOpen(true)}>
+          导入
+        </button>
+        <button className="btn btn--ghost" onClick={() => setExportOpen(true)}>
+          导出
+        </button>
         <button className="btn btn--ghost" onClick={() => void reload()}>
           刷新
         </button>
@@ -133,6 +145,26 @@ export function ProfileListPage({ navigate }: Props) {
           </button>
         }
       />
+
+      {exportOpen && (
+        <ProfileExportDialog
+          profiles={items}
+          onClose={() => setExportOpen(false)}
+          onDone={() => {
+            setExportOpen(false);
+          }}
+        />
+      )}
+
+      {importOpen && (
+        <ProfileImportPage
+          onClose={() => setImportOpen(false)}
+          onDone={() => {
+            setImportOpen(false);
+            void reload();
+          }}
+        />
+      )}
 
       {creating && (
         <ProfileCreatePage

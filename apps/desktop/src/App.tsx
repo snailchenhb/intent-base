@@ -9,6 +9,10 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { ReportDetailPage } from "./pages/ReportDetailPage";
 import { LogsPage } from "./pages/LogsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import {
+  isOnboardingComplete,
+  OnboardingPage,
+} from "./pages/OnboardingPage";
 
 interface PageMeta {
   title: string;
@@ -31,6 +35,8 @@ function metaForPage(page: AppPage): PageMeta {
       return { title: "日志" };
     case "settings":
       return { title: "设置" };
+    case "onboarding":
+      return { title: "首次设置", subtitle: "安装后向导" };
   }
 }
 
@@ -62,11 +68,20 @@ function renderPage(page: AppPage, navigate: (page: AppPage) => void) {
       return <LogsPage profileId={page.profileId} navigate={navigate} />;
     case "settings":
       return <SettingsPage navigate={navigate} />;
+    case "onboarding":
+      return (
+        <OnboardingPage
+          navigate={navigate}
+          onComplete={() => navigate({ name: "dashboard" })}
+        />
+      );
   }
 }
 
 function AppInner() {
-  const [page, setPage] = useState<AppPage>({ name: "dashboard" });
+  const [page, setPage] = useState<AppPage>(() =>
+    isOnboardingComplete() ? { name: "dashboard" } : { name: "onboarding" }
+  );
   const meta = metaForPage(page);
   return (
     <AppShell

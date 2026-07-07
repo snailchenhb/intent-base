@@ -79,6 +79,9 @@ importers:
       playwright:
         specifier: ^1.45
         version: 1.61.1
+      puppeteer:
+        specifier: ^25.2.1
+        version: 25.2.1
     devDependencies:
       '@types/node':
         specifier: ^20.14.0

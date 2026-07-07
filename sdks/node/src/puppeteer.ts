@@ -40,11 +40,22 @@ async function loadPuppeteer(profileId: string): Promise<any> {
   }
 }
 
+async function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function launchProfileWithPuppeteer(
   profileId: string,
   options: LaunchProfileOptions = {},
 ): Promise<LaunchResult> {
   const client = new IntentBaseHttpClient(options);
+  try {
+    await client.stopProfile(profileId);
+  } catch {
+    // profile may already be stopped
+  }
+  await sleep(300);
+
   const metadata = await client.launchProfile(profileId, {
     extraArgs: options.extraArgs,
   });
@@ -66,6 +77,17 @@ export async function launchProfileWithPuppeteer(
   const pages = await browser.pages();
   const page = pages[0] ?? (await browser.newPage());
   const context = page.browserContext();
+
+  // Let the Profile's default tab finish startup before probe navigation.
+  await sleep(500);
+  try {
+    await page.goto("about:blank", {
+      waitUntil: "domcontentloaded",
+      timeout: Math.min(options.timeoutMs ?? 30_000, 15_000),
+    });
+  } catch {
+    // detection-runner re-acquires the page if startup leaves a detached frame
+  }
 
   const close = async (): Promise<void> => {
     // disconnect, not close: leave the Profile browser running

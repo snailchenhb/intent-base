@@ -1,16 +1,27 @@
 import type {
   ApiErrorBody,
   CreateProfileRequest,
+  CreateFromTemplateRequest,
+  CreateFromTemplateResponse,
   HealthResponse,
+  ImportConflictStrategy,
+  ImportPreviewResponse,
+  ImportProfilesResponse,
   LaunchProfileResponse,
   PersonaV1,
+  ProfileBundleV1,
   ProfileDetail,
   ProfileListResponse,
   ProfileStatusResponse,
   ProxyCheckResult,
   ProxyConfigDetail,
   ProxyConfigRequest,
+  ReportCompareResponse,
+  ReportListResponse,
+  SaveTemplateRequest,
+  SaveTemplateResponse,
   StopProfileResponse,
+  TemplateListResponse,
   UpdateProfileRequest,
 } from "./types";
 
@@ -185,4 +196,79 @@ export function checkProxy(profileId: string): Promise<ProxyCheckResult> {
 
 export function apiEndpoint(): string {
   return baseUrl();
+}
+
+export function exportProfiles(ids?: string[]): Promise<ProfileBundleV1> {
+  const query =
+    ids && ids.length > 0
+      ? `?ids=${encodeURIComponent(ids.join(","))}`
+      : "";
+  return request<ProfileBundleV1>(`/profiles/export${query}`);
+}
+
+export function previewImportProfiles(
+  bundle: ProfileBundleV1
+): Promise<ImportPreviewResponse> {
+  return request<ImportPreviewResponse>("/profiles/import/preview", {
+    method: "POST",
+    body: JSON.stringify(bundle),
+  });
+}
+
+export function importProfiles(
+  bundle: ProfileBundleV1,
+  strategy: ImportConflictStrategy = "rename"
+): Promise<ImportProfilesResponse> {
+  return request<ImportProfilesResponse>("/profiles/import", {
+    method: "POST",
+    body: JSON.stringify({ bundle, strategy }),
+  });
+}
+
+export function listReportsHttp(options?: {
+  profileId?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<ReportListResponse> {
+  const params = new URLSearchParams();
+  if (options?.profileId) params.set("profileId", options.profileId);
+  if (options?.limit != null) params.set("limit", String(options.limit));
+  if (options?.offset != null) params.set("offset", String(options.offset));
+  const qs = params.toString();
+  return request<ReportListResponse>(`/reports${qs ? `?${qs}` : ""}`);
+}
+
+export function compareReportsHttp(
+  profileId: string,
+  runA: string,
+  runB: string
+): Promise<ReportCompareResponse> {
+  const params = new URLSearchParams({
+    profileId,
+    runA,
+    runB,
+  });
+  return request<ReportCompareResponse>(`/reports/compare?${params}`);
+}
+
+export function listTemplates(): Promise<TemplateListResponse> {
+  return request<TemplateListResponse>("/templates");
+}
+
+export function createProfileFromTemplate(
+  body: CreateFromTemplateRequest
+): Promise<ProfileDetail> {
+  return request<CreateFromTemplateResponse>("/profiles/from-template", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }).then((res) => res.profile);
+}
+
+export function saveProfileTemplate(
+  body: SaveTemplateRequest
+): Promise<SaveTemplateResponse> {
+  return request<SaveTemplateResponse>("/templates", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }

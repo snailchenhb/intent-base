@@ -7,10 +7,20 @@
  */
 
 import { ArtifactWriter, defaultRunDir } from "./artifacts.js";
-import { collectTarget, type PageCollectionResult, type PageLike } from "./collect.js";
+import {
+  collectTarget,
+  type PageCollectionResult,
+  type PageLike,
+} from "./collect.js";
 import { diffReports, loadReport, type ReportDiff } from "./diff.js";
 import { diffToMarkdown, reportToMarkdown } from "./exporters/markdown.js";
 import { resolveTargets, defaultDetectionPagesDir, type Suite } from "./pages.js";
+import {
+  acquireFreshPage,
+  isDetachedFrameError,
+  resultHasDetachedError,
+  stabilizePage,
+} from "./pageLifecycle.js";
 import {
   buildSummary,
   writeReport,
@@ -47,6 +57,7 @@ export interface LaunchResultLike {
     browserLogPath: string;
   };
   page: PageLike;
+  browser?: { pages(): Promise<PageLike[]> };
   context?: { newPage(): Promise<PageLike> };
   close(): Promise<void>;
 }
@@ -73,15 +84,17 @@ async function defaultLaunch(
   profileId: string,
   options: { serviceUrl?: string; timeoutMs?: number; autoStop?: boolean },
 ): Promise<LaunchResultLike> {
-  const moduleName = "@intent-base/sdk";
+  const moduleName = "@intent-base/sdk/puppeteer";
   const sdk: any = await import(moduleName);
-  return sdk.launchProfile(profileId, options) as Promise<LaunchResultLike>;
+  return sdk.launchProfileWithPuppeteer(
+    profileId,
+    options,
+  ) as Promise<LaunchResultLike>;
 }
 
-async function openPage(launch: LaunchResultLike): Promise<PageLike> {
-  // Reuse the Profile's default tab. connectOverCDP + intent-base Chromium can
-  // lose the browser connection when opening extra tabs (see p1-local runs where
-  // target 1 succeeds and target 2 fails with "browser has been closed").
+function reuseLaunchPage(launch: LaunchResultLike): PageLike {
+  // Reuse the Profile's default tab. Extra tabs increase CDP surface area and
+  // can trigger device-metrics emulation on persona-bound debug Chromium.
   return launch.page;
 }
 
@@ -124,23 +137,39 @@ export async function runDetection(
 
   const results: PageCollectionResult[] = [];
   try {
+    let page = reuseLaunchPage(launched);
+    try {
+      await stabilizePage(page);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (isDetachedFrameError(message)) {
+        page = await acquireFreshPage(launched);
+      } else {
+        throw err;
+      }
+    }
+
     for (const target of targets) {
-      let page: PageLike;
-      try {
-        page = await openPage(launched);
-      } catch (err) {
-        results.push(errorResult(target, err));
-        continue;
-      }
-      try {
-        results.push(
-          await collectTarget(page, target, artifacts, {
+      let result = await collectTarget(page, target, artifacts, {
+        screenshot: options.screenshot,
+      });
+
+      if (resultHasDetachedError(result.errors)) {
+        try {
+          page = await acquireFreshPage(launched);
+          result = await collectTarget(page, target, artifacts, {
             screenshot: options.screenshot,
-          }),
-        );
-      } catch (err) {
-        results.push(errorResult(target, err));
+          });
+        } catch (retryErr) {
+          if (result.data === null) {
+            result.errors.push(
+              retryErr instanceof Error ? retryErr.message : String(retryErr),
+            );
+          }
+        }
       }
+
+      results.push(result);
     }
   } finally {
     try {
@@ -194,24 +223,4 @@ export async function runDetection(
   }
 
   return { report, reportPath, diff, diffPath };
-}
-
-function errorResult(
-  target: { id: string; kind: "local" | "external"; url: string },
-  err: unknown,
-): PageCollectionResult {
-  const now = new Date().toISOString();
-  return {
-    targetId: target.id,
-    kind: target.kind,
-    url: target.url,
-    finalUrl: target.url,
-    title: "",
-    data: null,
-    console: [],
-    errors: [err instanceof Error ? err.message : String(err)],
-    startedAt: now,
-    finishedAt: now,
-    durationMs: 0,
-  };
 }

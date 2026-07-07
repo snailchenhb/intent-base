@@ -3,7 +3,7 @@ use axum::Router;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
-use crate::routes::{browser, health, persona, profiles, proxy};
+use crate::routes::{browser, health, import_export, persona, profiles, proxy, reports, templates};
 use crate::state::AppState;
 
 /// Build the Axum router with stage 1/2 routes and middleware.
@@ -30,6 +30,20 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/profiles",
             get(profiles::list_profiles).post(profiles::create_profile),
+        )
+        .route("/profiles/export", get(import_export::export_profiles_handler))
+        .route(
+            "/profiles/import/preview",
+            post(import_export::preview_import_handler),
+        )
+        .route("/profiles/import", post(import_export::import_profiles_handler))
+        .route("/reports", get(reports::list_reports))
+        .route("/reports/compare", get(reports::compare_reports))
+        .route("/templates", get(templates::list_templates).post(templates::save_template))
+        .route("/templates/:template_id", get(templates::get_template))
+        .route(
+            "/profiles/from-template",
+            post(templates::create_from_template),
         )
         .route(
             "/profiles/:profile_id",

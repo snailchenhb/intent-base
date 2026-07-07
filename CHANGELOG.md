@@ -4,6 +4,65 @@ All notable changes to intent-base are documented in this file.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.0] - 2026-07-08
+
+### Added — Beta 产品化（PR1–PR6）
+
+**PR1 安装体验**
+
+- 统一 Windows 安装包：`tools/installer/`（NSIS + `first-run.ps1`）
+- `tools/release.ps1 -BuildInstaller` → `intent-base-setup-v1.0.0-win64.exe`
+- Desktop 首次启动向导：`OnboardingPage.tsx`
+- 最终用户文档：`docs/INSTALL.md`
+
+**PR2 Profile 导入 / 导出**
+
+- Bundle schema v1：`schemas/profile-bundle.schema.v1.json`
+- API：`GET /profiles/export`、`POST /profiles/import`、`POST /profiles/import/preview`
+- Desktop：导出对话框、导入向导
+- 集成测试：`tests/import_export_api.rs`
+
+**PR3 报告 Dashboard**
+
+- API：`GET /reports`、`GET /reports/compare`
+- Desktop：Dashboard 趋势图、跨 run 对比面板
+
+**PR4 Profile 模板**
+
+- 内置模板：`win-en-gb-desktop`、`win-en-us-mobile`
+- API：`GET/POST /templates`、`POST /profiles/from-template`
+- Desktop：从模板创建、另存为模板
+
+**PR5 文档**
+
+- `README.en.md`、`docs/API.md`、`docs/ARCHITECTURE.md`
+- `docs/GETTING_STARTED.en.md`、`docs/openapi.yaml`
+
+**PR6 安全 / SBOM**
+
+- CI `audit` job：`pnpm audit`、`cargo audit`
+- `tools/sbom.ps1` → `sbom-node.cdx.json`、`sbom-rust.cdx.json`、`sbom.spdx.json`
+- `tools/release.ps1 -GenerateSbom`
+
+### Changed
+
+- Profile Service 版本同步至 **1.0.0**
+- Desktop / SDK 版本对齐 **1.0.0**
+
+## [0.4.0] - 2026-07-07
+
+### Added
+
+- **Fonts 内核**：FontCache 级 persona 覆盖（Chromium intentbase 构建）
+- **检测面扩展**：fonts / hardware-deep / client-hints / locale 探针；`p1-local` / `p1-external` suite
+- **SDK 发布**：`@intent-base/sdk@0.4.0`（npm）；PyPI 脚本就绪
+- **intent-base-types**：bundle / reports 共享类型
+
+### Verified
+
+- Gate A/B/C 指纹验收通过；CreepJS fonts passed
+- SDK 14 + detection-runner 37 项测试
+
 ## [0.2.0] - 2026-07-05
 
 ### Added
@@ -63,5 +122,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Fonts 指纹未覆盖；WebGL 部分字段仍为渲染侧 seed 派生
 - 无 CI 自动重编 Chromium + 回归 harness
 
+[1.0.0]: https://github.com/YOUR_ORG/intent-base/releases/tag/v1.0.0
+[0.4.0]: https://github.com/YOUR_ORG/intent-base/releases/tag/v0.4.0
 [0.2.0]: https://github.com/YOUR_ORG/intent-base/releases/tag/v0.2.0
 [0.1.0]: https://github.com/YOUR_ORG/intent-base/releases/tag/v0.1.0

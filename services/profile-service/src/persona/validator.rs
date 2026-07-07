@@ -6,6 +6,7 @@ use intent_base_types::PersonaV1;
 
 use crate::error::ServiceError;
 use crate::persona::distributions::{CPU_VALUES, MEMORY_VALUES};
+use crate::persona::migrate::parse_persona_json;
 use crate::persona::schema::PERSONA_SCHEMA_VERSION;
 
 const MIN_NOISE_SEED_LEN: usize = 16;
@@ -100,7 +101,7 @@ pub fn needs_regeneration(path: &Path, expected_schema_version: i64) -> bool {
         _ => return true,
     }
 
-    match serde_json::from_value::<PersonaV1>(value) {
+    match parse_persona_json(&bytes) {
         Ok(persona) => validate_persona(&persona).is_err(),
         Err(_) => true,
     }

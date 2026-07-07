@@ -70,3 +70,16 @@ jobs:
       - name: SDK build + pack
         shell: pwsh
         run: ./tools/publish-sdk.ps1 -DryRun -SkipTests
+
+  audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-intentbase
+      - name: pnpm audit (high+)
+        run: pnpm audit --audit-level=high
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: cargo audit
+        run: cargo audit

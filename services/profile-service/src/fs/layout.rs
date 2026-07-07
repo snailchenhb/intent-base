@@ -17,8 +17,14 @@ pub fn ensure_runtime_dirs(config: &Config) -> Result<(), ServiceError> {
 
     // Reserve the Chromium binary directory for stage 2.
     create_dir(&config.data_dir.join("bin").join("chromium"))?;
+    create_dir(&templates_dir(config))?;
 
     Ok(())
+}
+
+/// User-defined profile templates: `runtime/templates`.
+pub fn templates_dir(config: &Config) -> PathBuf {
+    config.data_dir.join("templates")
 }
 
 /// Path to the rolling service log file under `runtime/logs`.

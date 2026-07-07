@@ -89,15 +89,18 @@ P2                  云端实例池、Agent Loop、多租户、托管 API
 
 ---
 
-## v1.0.0 — Beta（产品化）
+## v1.0.0 — Beta（产品化）✅
 
-| 能力 | 说明 |
-|------|------|
-| 批量 Profile | 导入 / 导出 / 模板 |
-| 报告 Dashboard | 历史检测对比、趋势 |
-| 安装体验 | 一键安装包（Service + Desktop + Chromium） |
-| 文档 | 英文 README、API 参考、架构图 |
-| 安全 | 依赖审计、SBOM |
+> 详见 [intent-base v1.0.0.md](../intent-base%20v1.0.0.md)
+
+| 能力 | 说明 | PR | 状态 |
+|------|------|:---:|:---:|
+| 安装体验 | 一键 installer（Service + Desktop + Chromium） | PR1 | ✅ |
+| 批量 Profile | 导入 / 导出 bundle | PR2 | ✅ |
+| 报告 Dashboard | 历史对比、趋势 | PR3 | ✅ |
+| Profile 模板 | 内置 + 另存为模板 | PR4 | ✅ |
+| 文档 | 英文 README、API 参考、OpenAPI | PR5 | ✅ |
+| 安全 | audit CI + SBOM | PR6 | ✅ |
 
 ---
 

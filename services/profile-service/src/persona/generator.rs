@@ -43,9 +43,9 @@ impl PersonaGenerator {
         let memory = *pick(MEMORY_VALUES, base[3]);
         let chrome_major = *pick(CHROME_UA_MAJOR, base[4]);
 
-        let canvas_noise_seed = derive_seed(seed, "canvas");
-        let audio_noise_seed = derive_seed(seed, "audio");
-        let fonts_seed = derive_seed(seed, "fonts");
+        let canvas_noise_seed = derive_channel_seed(seed, "canvas");
+        let audio_noise_seed = derive_channel_seed(seed, "audio");
+        let fonts_seed = derive_channel_seed(seed, "fonts");
         let ua_metadata = build_ua_metadata(chrome_major);
         let (webgl_vendor, webgl_renderer) =
             derive_webgl_identity(seed, &ua_metadata.platform);
@@ -107,7 +107,7 @@ fn pick<T>(table: &[T], byte: u8) -> &T {
 }
 
 /// `hex(sha256(seed + ":" + label))` — a stable 64-char per-channel noise seed.
-fn derive_seed(seed: &str, label: &str) -> String {
+pub fn derive_channel_seed(seed: &str, label: &str) -> String {
     let digest = Sha256::digest(format!("{seed}:{label}").as_bytes());
     hex_encode(&digest)
 }

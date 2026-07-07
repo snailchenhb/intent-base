@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   checkProxy,
   createProfile,
+  createProfileFromTemplate,
+  listTemplates,
   upsertProxyConfig,
 } from "../api/client";
 import { formatError } from "../api/errors";
-import type { ProxyType } from "../api/types";
+import type { ProxyType, TemplateSummary } from "../api/types";
 import { useAppState } from "../state/appState";
 
 interface Props {
@@ -39,6 +41,25 @@ export function ProfileCreatePage({ onCreated, onCancel }: Props) {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
+  const [templateId, setTemplateId] = useState("");
+
+  useEffect(() => {
+    void listTemplates()
+      .then((res) => setTemplates(res.items))
+      .catch(() => setTemplates([]));
+  }, []);
+
+  useEffect(() => {
+    if (!templateId) return;
+    const selected = templates.find((t) => t.id === templateId);
+    if (!selected) return;
+    if (!name.trim()) setName(selected.name);
+    if (!tagsInput.trim()) {
+      setTagsInput(selected.tags.filter((t) => !t.startsWith("template:")).join(", "));
+    }
+    if (!seed.trim()) setSeed(selected.seed);
+  }, [templateId, templates, name, tagsInput, seed]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -60,12 +81,19 @@ export function ProfileCreatePage({ onCreated, onCancel }: Props) {
 
     setSubmitting(true);
     try {
-      const profile = await createProfile({
-        name: name.trim(),
-        remark: remark.trim() ? remark.trim() : undefined,
-        tags,
-        seed: seed.trim() ? seed.trim() : undefined,
-      });
+      const profile = templateId
+        ? await createProfileFromTemplate({
+            templateId,
+            name: name.trim(),
+            remark: remark.trim() ? remark.trim() : undefined,
+            tags,
+          })
+        : await createProfile({
+            name: name.trim(),
+            remark: remark.trim() ? remark.trim() : undefined,
+            tags,
+            seed: seed.trim() ? seed.trim() : undefined,
+          });
 
       if (useProxy) {
         await upsertProxyConfig(profile.id, {
@@ -115,6 +143,29 @@ export function ProfileCreatePage({ onCreated, onCancel }: Props) {
         <form className="form modal__body" onSubmit={submit}>
           <fieldset className="form__section">
             <legend className="form__legend">基础信息</legend>
+            {templates.length > 0 && (
+              <label className="form__field">
+                <span className="form__label">从模板创建</span>
+                <select
+                  className="form__input"
+                  value={templateId}
+                  onChange={(e) => setTemplateId(e.target.value)}
+                >
+                  <option value="">不使用模板（自定义 seed）</option>
+                  {templates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.builtin ? "[内置] " : ""}
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                {templateId && (
+                  <span className="muted">
+                    {templates.find((t) => t.id === templateId)?.description}
+                  </span>
+                )}
+              </label>
+            )}
             <label className="form__field">
               <span className="form__label">名称 *</span>
               <input
@@ -153,6 +204,7 @@ export function ProfileCreatePage({ onCreated, onCancel }: Props) {
                 onChange={(e) => setSeed(e.target.value)}
                 placeholder="留空则自动生成"
                 maxLength={128}
+                disabled={Boolean(templateId)}
               />
             </label>
           </fieldset>
