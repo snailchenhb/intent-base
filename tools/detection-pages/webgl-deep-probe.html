@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>intent-base · WebGL deep probe (F-014)</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        line-height: 1.5;
+        background: #0b0e14;
+        color: #d8dee9;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      p.note {
+        margin: 0 0 20px;
+        color: #8a93a6;
+        font-size: 12px;
+        max-width: 920px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        max-width: 920px;
+        font-size: 13px;
+        margin-bottom: 20px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 12px;
+        border-bottom: 1px solid #1c2230;
+        vertical-align: top;
+      }
+      th {
+        color: #8a93a6;
+        font-weight: 600;
+        width: 280px;
+      }
+      td {
+        word-break: break-word;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>intent-base · WebGL deep probe (F-014)</h1>
+    <p class="note">
+      Collects WebGL1/WebGL2 unmasked GPU strings, MAX_* limits, and extension
+      counts across main thread and a dedicated worker. Compare against
+      persona.json via verify_webgl.mjs.
+    </p>
+    <table id="out"><tbody></tbody></table>
+
+    <script>
+      function collectWebGL(gl, label) {
+        if (!gl) {
+          return { label, error: "no webgl context" };
+        }
+        try {
+          const ext = gl.getExtension("WEBGL_debug_renderer_info");
+          const extensions = gl.getSupportedExtensions() || [];
+          return {
+            label,
+            vendor: gl.getParameter(gl.VENDOR),
+            renderer: gl.getParameter(gl.RENDERER),
+            unmaskedVendor: ext
+              ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)
+              : null,
+            unmaskedRenderer: ext
+              ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+              : null,
+            maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+            maxRenderbufferSize: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+            maxViewportDims: gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+            maxVertexAttribs: gl.getParameter(gl.MAX_VERTEX_ATTRIBS),
+            maxVaryingVectors: gl.getParameter(gl.MAX_VARYING_VECTORS),
+            extensionCount: extensions.length,
+            extensionsSample: extensions.slice(0, 8),
+          };
+        } catch (e) {
+          return { label, error: String(e) };
+        }
+      }
+
+      function createContext(canvas, type) {
+        try {
+          if (type === "webgl2") {
+            return canvas.getContext("webgl2");
+          }
+          return (
+            canvas.getContext("webgl") ||
+            canvas.getContext("experimental-webgl")
+          );
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function collectWorkerWebGL() {
+        const workerSrc = `
+          function collectWebGL(gl, label) {
+            if (!gl) return { label, error: "no webgl context" };
+            try {
+              const ext = gl.getExtension("WEBGL_debug_renderer_info");
+              return {
+                label,
+                unmaskedVendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : null,
+                unmaskedRenderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
+                maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+              };
+            } catch (e) {
+              return { label, error: String(e) };
+            }
+          }
+          let webgl1 = { label: "worker-webgl1", error: "OffscreenCanvas unavailable" };
+          let webgl2 = { label: "worker-webgl2", error: "OffscreenCanvas unavailable" };
+          try {
+            const off = new OffscreenCanvas(64, 64);
+            webgl1 = collectWebGL(off.getContext("webgl") || off.getContext("experimental-webgl"), "worker-webgl1");
+            webgl2 = collectWebGL(off.getContext("webgl2"), "worker-webgl2");
+          } catch (e) {
+            webgl1 = { label: "worker-webgl1", error: String(e) };
+          }
+          self.postMessage({ webgl1, webgl2 });
+        `;
+        const blob = new Blob([workerSrc], { type: "text/javascript" });
+        const w = new Worker(URL.createObjectURL(blob));
+        return new Promise((resolve, reject) => {
+          w.onmessage = (ev) => {
+            w.terminate();
+            resolve(ev.data);
+          };
+          w.onerror = (err) => {
+            w.terminate();
+            reject(err.message || String(err));
+          };
+          setTimeout(() => {
+            w.terminate();
+            reject(new Error("worker webgl timeout"));
+          }, 8000);
+        });
+      }
+
+      function isUnavailable(scope) {
+        return scope?.error === "no webgl context";
+      }
+
+      function sameUnmasked(a, b) {
+        if (!a || !b || a.error || b.error) {
+          if (isUnavailable(a) || isUnavailable(b)) return null;
+          return null;
+        }
+        return (
+          a.unmaskedVendor === b.unmaskedVendor &&
+          a.unmaskedRenderer === b.unmaskedRenderer
+        );
+      }
+
+      window.__intentBaseCollect = async () => {
+        const canvas = document.createElement("canvas");
+        const mainWebgl1 = collectWebGL(createContext(canvas, "webgl1"), "main-webgl1");
+        const mainWebgl2 = collectWebGL(createContext(canvas, "webgl2"), "main-webgl2");
+
+        let worker = null;
+        let workerError = null;
+        try {
+          worker = await collectWorkerWebGL();
+        } catch (e) {
+          workerError = String(e);
+        }
+
+        const derived = {
+          mainWorkerUnmaskedMatch: worker
+            ? sameUnmasked(mainWebgl1, worker.webgl1)
+            : null,
+          webgl1Webgl2UnmaskedMatch: sameUnmasked(mainWebgl1, mainWebgl2),
+          mainHasUnmasked:
+            Boolean(mainWebgl1.unmaskedVendor) &&
+            Boolean(mainWebgl1.unmaskedRenderer),
+          noJsException:
+            !mainWebgl1.error &&
+            (isUnavailable(mainWebgl2) || !mainWebgl2.error) &&
+            (!worker ||
+              ((isUnavailable(worker.webgl1) || !worker.webgl1?.error) &&
+                (isUnavailable(worker.webgl2) || !worker.webgl2?.error))),
+        };
+
+        const result = {
+          mainWebgl1,
+          mainWebgl2,
+          worker,
+          workerError,
+          derived,
+        };
+
+        const tbody = document.querySelector("#out tbody");
+        tbody.replaceChildren();
+        for (const [k, v] of Object.entries(result)) {
+          const tr = document.createElement("tr");
+          const th = document.createElement("th");
+          th.textContent = k;
+          const td = document.createElement("td");
+          td.textContent =
+            typeof v === "object" && v !== null
+              ? JSON.stringify(v, null, 2)
+              : String(v);
+          tr.append(th, td);
+          tbody.append(tr);
+        }
+
+        return result;
+      };
+
+      window.__intentBaseCollect();
+    </script>
+  </body>
+</html>

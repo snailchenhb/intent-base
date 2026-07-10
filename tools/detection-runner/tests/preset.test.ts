@@ -31,7 +31,8 @@ test("browserscan uses load wait strategy (F-001 regression)", () => {
   assert.ok(site);
   assert.equal(site?.waitUntil, "load");
   assert.notEqual(site?.waitUntil, "networkidle");
-  assert.ok((site?.waitAfterLoadMs ?? 0) >= 15000);
+  assert.ok((site?.waitAfterLoadMs ?? 0) >= 25000);
+  assert.ok((site?.readinessTimeoutMs ?? 0) >= 60000);
   assert.equal(site?.url, "https://www.browserscan.net/");
 });
 
@@ -39,10 +40,16 @@ test("creepjs preset guards URL and settle window", () => {
   const site = P0_EXTERNAL_SITES.find((s) => s.id === "creepjs");
   assert.ok(site);
   assert.equal(site?.url, "https://abrahamjuliot.github.io/creepjs/");
-  assert.equal(site?.waitUntil, "networkidle");
+  assert.equal(site?.waitUntil, "load");
   assert.ok((site?.waitAfterLoadMs ?? 0) >= 12000);
   assert.equal(site?.screenshot, true);
   assert.equal(site?.html, true);
+});
+
+test("sannysoft uses load wait strategy", () => {
+  const site = P0_EXTERNAL_SITES.find((s) => s.id === "sannysoft");
+  assert.ok(site);
+  assert.equal(site?.waitUntil, "load");
 });
 
 test("p0-external preset ids remain stable", () => {

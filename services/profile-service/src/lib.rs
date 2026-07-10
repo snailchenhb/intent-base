@@ -5,6 +5,7 @@
 
 pub mod app;
 pub mod browser;
+pub mod chromium_version;
 pub mod config;
 pub mod crypto;
 pub mod error;

@@ -153,6 +153,7 @@ impl BrowserProcessManager {
             screen_width: persona.screen.width,
             screen_height: persona.screen.height,
             device_scale_factor: persona.screen.device_scale_factor,
+            primary_language: persona.locale.clone(),
         };
         let launch = match build_launch_args(
             &profile,
@@ -354,8 +355,20 @@ impl BrowserProcessManager {
         // Trust the existing persona; only cross-check it against the proxy geo.
         let persona = writer::read_persona_snapshot(persona_path)?;
         let hash = persona_hash(&persona)?;
-        let warnings =
+        let mut warnings =
             persona::consistency::check_proxy_geo_consistency(&persona, hints.proxy_geo.as_ref());
+        warnings.extend(persona::consistency::check_chromium_version_consistency(
+            &persona,
+            &self.config.chromium_exe_path,
+        ));
+        for warning in &warnings {
+            tracing::warn!(
+                profile = %profile.id,
+                code = %warning.code,
+                message = %warning.message,
+                "persona consistency warning"
+            );
+        }
         Ok(persona::build_summary(&persona, &hash, &warnings))
     }
 

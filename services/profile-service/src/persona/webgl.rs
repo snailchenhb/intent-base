@@ -98,6 +98,71 @@ pub fn derive_webgl_identity(seed: &str, platform: &str) -> (String, String) {
     (gpu.vendor.to_string(), gpu.renderer.to_string())
 }
 
+/// F-014: vendor IHV must match renderer ANGLE prefix; backend must match platform.
+pub fn validate_webgl_chain(
+    vendor: &str,
+    renderer: &str,
+    platform: &str,
+) -> Result<(), String> {
+    if !vendor.starts_with("Google Inc.") {
+        return Err("webglVendor must start with \"Google Inc.\"".to_string());
+    }
+    if !renderer.starts_with("ANGLE (") {
+        return Err("webglRenderer must be an ANGLE GPU string".to_string());
+    }
+
+    let ihv = extract_vendor_ihv(vendor).ok_or_else(|| {
+        "webglVendor must contain an IHV in parentheses, e.g. Google Inc. (NVIDIA)".to_string()
+    })?;
+    let renderer_ihv = renderer
+        .strip_prefix("ANGLE (")
+        .and_then(|tail| tail.split(',').next())
+        .map(str::trim)
+        .ok_or_else(|| "webglRenderer must start with ANGLE (<IHV>,".to_string())?;
+
+    if !ihv_matches(ihv, renderer_ihv) {
+        return Err(format!(
+            "webglRenderer IHV {renderer_ihv:?} does not match webglVendor IHV {ihv:?}"
+        ));
+    }
+
+    let platform_lower = platform.to_lowercase();
+    if platform_lower.contains("win") {
+        if !renderer.contains("Direct3D11") {
+            return Err("Windows persona webglRenderer must use Direct3D11 backend".to_string());
+        }
+    } else if platform_lower.contains("mac") {
+        if renderer.contains("Direct3D11") {
+            return Err("macOS persona webglRenderer must not use Direct3D11".to_string());
+        }
+    } else if platform_lower.contains("linux") || platform_lower.contains("x11") {
+        if renderer.contains("Direct3D11") {
+            return Err("Linux persona webglRenderer must not use Direct3D11".to_string());
+        }
+    }
+
+    Ok(())
+}
+
+fn extract_vendor_ihv(vendor: &str) -> Option<&str> {
+    let start = vendor.rfind('(')? + 1;
+    let end = vendor.rfind(')')?;
+    if start >= end {
+        return None;
+    }
+    Some(vendor[start..end].trim())
+}
+
+fn ihv_matches(vendor_ihv: &str, renderer_ihv: &str) -> bool {
+    let v = vendor_ihv.to_ascii_lowercase();
+    let r = renderer_ihv.to_ascii_lowercase();
+    v == r
+        || (v.contains("nvidia") && r.contains("nvidia"))
+        || (v.contains("amd") && r.contains("amd"))
+        || (v.contains("intel") && r.contains("intel"))
+        || (v.contains("apple") && r.contains("apple"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,5 +192,21 @@ mod tests {
         let (_, renderer) = derive_webgl_identity("seed-mac", "MacIntel");
         assert!(!renderer.contains("Direct3D11"));
         assert!(renderer.contains("ANGLE"));
+    }
+
+    #[test]
+    fn validate_chain_accepts_generated_windows() {
+        let (vendor, renderer) = derive_webgl_identity("seed-win", "Windows");
+        assert!(validate_webgl_chain(&vendor, &renderer, "Windows").is_ok());
+    }
+
+    #[test]
+    fn validate_chain_rejects_ihv_mismatch() {
+        assert!(validate_webgl_chain(
+            "Google Inc. (NVIDIA)",
+            "ANGLE (AMD, AMD Radeon RX 580 Series Direct3D11 vs_5_0 ps_5_0, D3D11)",
+            "Windows"
+        )
+        .is_err());
     }
 }

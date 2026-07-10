@@ -9,11 +9,13 @@ import { resolvePreset } from "./presets/registry.js";
 export type LocalSuite =
   | "basic"
   | "canvas-audio-webrtc"
+  | "canvas-tampering"
   | "worker-webgl"
   | "fonts"
   | "hardware-deep"
   | "client-hints"
-  | "locale";
+  | "locale"
+  | "webgl-deep";
 
 export type Suite = LocalSuite | "p1-local" | "all";
 
@@ -29,6 +31,8 @@ export interface DetectionTarget {
   waitUntil?: WaitUntil;
   /** Extra idle time after navigation before collecting. */
   waitAfterLoadMs?: number;
+  /** Site-specific readiness probe timeout (e.g. BrowserScan async panels). */
+  readinessTimeoutMs?: number;
 }
 
 export interface ResolveTargetsOptions {
@@ -46,21 +50,25 @@ export interface ResolveTargetsOptions {
 const LOCAL_PAGES: Record<LocalSuite, string> = {
   basic: "basic-fingerprint.html",
   "canvas-audio-webrtc": "canvas-audio-webrtc.html",
+  "canvas-tampering": "canvas-tampering-probe.html",
   "worker-webgl": "worker-webgl-probe.html",
   fonts: "fonts-probe.html",
   "hardware-deep": "hardware-deep-probe.html",
   "client-hints": "client-hints-probe.html",
   locale: "locale-probe.html",
+  "webgl-deep": "webgl-deep-probe.html",
 };
 
 const ALL_LOCAL_SUITES: LocalSuite[] = [
   "basic",
   "canvas-audio-webrtc",
+  "canvas-tampering",
   "worker-webgl",
   "fonts",
   "hardware-deep",
   "client-hints",
   "locale",
+  "webgl-deep",
 ];
 
 const P1_LOCAL_SUITES: LocalSuite[] = [
@@ -68,6 +76,8 @@ const P1_LOCAL_SUITES: LocalSuite[] = [
   "hardware-deep",
   "client-hints",
   "locale",
+  "webgl-deep",
+  "canvas-tampering",
 ];
 
 /** Default location of tools/detection-pages relative to this module. */
@@ -114,6 +124,7 @@ export function resolveTargets(
         timeoutMs: options.timeoutMs,
         waitUntil: site.waitUntil,
         waitAfterLoadMs: site.waitAfterLoadMs,
+        readinessTimeoutMs: site.readinessTimeoutMs,
       });
     }
   }

@@ -4,6 +4,45 @@ All notable changes to intent-base are documented in this file.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] - 2026-07-10
+
+### Added — 检测风险迭代（F-009..F-014）
+
+**F-011 Client Hints / 版本链（PR2）**
+
+- persona `ua` + `uaMetadata` 全链同源（Chrome 149）
+- `verify_client_hints.mjs` gate：JS `userAgentData` / HTTP `Sec-CH-UA-*`
+
+**F-012 语言链（PR4）**
+
+- Accept-Language / Intl / `--lang` persona 化
+- `locale-probe.html` 三项一致验收
+
+**F-009 Canvas 反篡改（PR3）**
+
+- draw-time dither 提交至 backing store（方案 B）
+- `canvas-tampering-probe.html` + `verify_canvas_tampering.mjs`
+
+**F-014 WebGL 深检（PR7 MVP）**
+
+- `webgl-deep-probe.html` + `verify_webgl.mjs`（UNMASKED + main/worker 一致）
+
+**F-015 硬件深检**
+
+- `performance.memory` persona 缩放（stage9）
+- `hardware-deep-probe.html` main/worker hc/mem gate
+
+### Verified
+
+- `verify-regression` 6 gate 通过
+- CreepJS：Canvas 2d + Audio 块通过
+- BrowserScan authenticity **100%**（2026-07-10 外部复采）
+
+### Changed
+
+- Profile Service / Desktop / SDK 版本同步至 **1.1.0**
+- persona generator 与 Chromium 149 build 版本链对齐
+
 ## [1.0.0] - 2026-07-08
 
 ### Added — Beta 产品化（PR1–PR6）

@@ -45,7 +45,8 @@
         "bitness": { "type": "string" },
         "mobile": { "type": "boolean" },
         "brands": { "$ref": "#/$defs/brandList" },
-        "fullVersionList": { "$ref": "#/$defs/brandList" }
+        "fullVersionList": { "$ref": "#/$defs/brandList" },
+        "uaFullVersion": { "type": "string", "minLength": 1 }
       }
     },
     "acceptLanguage": { "type": "string", "minLength": 1 },

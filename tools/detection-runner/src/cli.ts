@@ -11,11 +11,13 @@ const DEFAULT_TIMEOUT_MS = 60000;
 const VALID_SUITES: Suite[] = [
   "basic",
   "canvas-audio-webrtc",
+  "canvas-tampering",
   "worker-webgl",
   "fonts",
   "hardware-deep",
   "client-hints",
   "locale",
+  "webgl-deep",
   "p1-local",
   "all",
 ];
@@ -171,8 +173,9 @@ Options:
   --profile <id>               required: the Profile to launch
   --service-url <url>          Profile Service base URL (env INTENT_BASE_SERVICE_URL)
   --output <dir>               output dir (default reports/<profile>/<timestamp>)
-  --suite <name>               basic | canvas-audio-webrtc | worker-webgl | fonts |
-                               hardware-deep | client-hints | locale | p1-local | all
+  --suite <name>               basic | canvas-audio-webrtc | canvas-tampering |
+                               worker-webgl | fonts | hardware-deep |
+                               client-hints | locale | webgl-deep | p1-local | all
   --url <url>                  extra external detection URL (repeatable)
   --preset <name>              external-site preset: p0-external | p1-external (repeatable)
   --timeout-ms <ms>            per-target timeout (default 60000)

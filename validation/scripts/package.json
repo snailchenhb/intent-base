@@ -15,6 +15,10 @@
     "verify-regression:ci": "tsc -p tsconfig.json && node dist/verify_fingerprint_regression.js --seed-a ci-regression-a --seed-b ci-regression-b --runs 2 --timeout-ms 120000",
     "verify-f008-media": "tsc -p tsconfig.json && node dist/verify_f008_media.js",
     "verify-f008-media:ci": "tsc -p tsconfig.json && node dist/verify_f008_media.js --timeout-ms 120000",
+    "verify-f015-diagnostic": "tsc -p tsconfig.json && node dist/verify_f015_diagnostic.js",
+    "verify-client-hints": "node ../validation/scripts/verify_client_hints.mjs",
+    "verify-webgl": "node ../validation/scripts/verify_webgl.mjs",
+    "verify-canvas-tampering": "node ../validation/scripts/verify_canvas_tampering.mjs",
     "collect-external": "tsc -p tsconfig.json && node dist/collect_external_sites.js"
   },
   "dependencies": {

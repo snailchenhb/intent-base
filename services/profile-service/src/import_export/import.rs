@@ -343,6 +343,7 @@ mod tests {
                     mobile: false,
                     brands: vec![],
                     full_version_list: vec![],
+                    ua_full_version: None,
                 },
                 accept_language: String::new(),
                 languages: vec![],

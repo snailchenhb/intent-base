@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>intent-base · canvas tampering probe (F-009)</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        line-height: 1.5;
+        background: #0b0e14;
+        color: #d8dee9;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      p.note {
+        margin: 0 0 20px;
+        color: #8a93a6;
+        font-size: 12px;
+        max-width: 920px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        max-width: 920px;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 12px;
+        border-bottom: 1px solid #1c2230;
+        vertical-align: top;
+      }
+      th {
+        color: #8a93a6;
+        font-weight: 600;
+        width: 280px;
+      }
+      td {
+        word-break: break-word;
+        white-space: pre-wrap;
+      }
+      canvas {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>intent-base · canvas tampering probe (F-009)</h1>
+    <p class="note">
+      Draw-time dither gate: readback paths must agree, double-read must be
+      stable, and worker OffscreenCanvas must match main for the same scene.
+    </p>
+    <table id="out"><tbody></tbody></table>
+
+    <script>
+      async function sha256Hex(data) {
+        const digest = await crypto.subtle.digest("SHA-256", data);
+        return [...new Uint8Array(digest)]
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      function drawScene(canvas) {
+        canvas.width = 300;
+        canvas.height = 150;
+        const ctx = canvas.getContext("2d");
+        ctx.textBaseline = "top";
+        ctx.font = "16px Arial";
+        ctx.fillStyle = "#069";
+        ctx.fillText("intent-base canvas tampering", 8, 8);
+        ctx.fillStyle = "rgba(120, 80, 200, 0.8)";
+        ctx.fillRect(20, 40, 180, 60);
+        ctx.strokeStyle = "#f90";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(220, 90, 36, 0, Math.PI * 1.35);
+        ctx.stroke();
+        return ctx;
+      }
+
+      async function hashGetImageData(ctx, w, h) {
+        const data = ctx.getImageData(0, 0, w, h).data;
+        return sha256Hex(data);
+      }
+
+      async function hashPixelsViaPngBlob(blob, w, h) {
+        const bmp = await createImageBitmap(blob);
+        const off = new OffscreenCanvas(w, h);
+        const ctx = off.getContext("2d");
+        ctx.drawImage(bmp, 0, 0);
+        return sha256Hex(ctx.getImageData(0, 0, w, h).data);
+      }
+
+      async function hashToDataURLPixels(canvas) {
+        const url = canvas.toDataURL("image/png");
+        const blob = await (await fetch(url)).blob();
+        return hashPixelsViaPngBlob(blob, canvas.width, canvas.height);
+      }
+
+      async function hashToBlobPixels(canvas) {
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob null"))));
+        });
+        return hashPixelsViaPngBlob(blob, canvas.width, canvas.height);
+      }
+
+      async function hashToDataURLPng(canvas) {
+        const url = canvas.toDataURL("image/png");
+        const blob = await (await fetch(url)).blob();
+        return sha256Hex(await blob.arrayBuffer());
+      }
+
+      async function hashToBlobPng(canvas) {
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob null"))));
+        });
+        return sha256Hex(await blob.arrayBuffer());
+      }
+
+      function lsbHistogram(data) {
+        const hist = [0, 0, 0, 0];
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] === 0) continue;
+          for (let c = 0; c < 3; c++) {
+            hist[data[i + c] & 1]++;
+          }
+        }
+        return hist;
+      }
+
+      async function collectMainCanvas() {
+        const canvas = document.createElement("canvas");
+        const ctx = drawScene(canvas);
+        const w = canvas.width;
+        const h = canvas.height;
+        const read1 = await hashGetImageData(ctx, w, h);
+        const read2 = await hashGetImageData(ctx, w, h);
+        // Same-canvas export: toDataURL/toBlob must not diverge from getImageData.
+        canvas.toDataURL("image/png");
+        await new Promise((resolve, reject) => {
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob null"))));
+        });
+        const readAfterExport = await hashGetImageData(ctx, w, h);
+        const imageData = ctx.getImageData(0, 0, w, h);
+        return {
+          getImageDataHash: read1,
+          getImageDataHashSecondRead: read2,
+          getImageDataHashAfterExport: readAfterExport,
+          // Informational: PNG decode via a fresh OffscreenCanvas re-enters dither.
+          toDataURLPixelHash: await hashToDataURLPixels(canvas),
+          toBlobPixelHash: await hashToBlobPixels(canvas),
+          toDataURLPngHash: await hashToDataURLPng(canvas),
+          toBlobPngHash: await hashToBlobPng(canvas),
+          lsbHistogram: lsbHistogram(imageData.data),
+        };
+      }
+
+      async function collectWorkerCanvas() {
+        const workerSrc = `
+          async function sha256Hex(data) {
+            const digest = await crypto.subtle.digest("SHA-256", data);
+            return [...new Uint8Array(digest)]
+              .map((b) => b.toString(16).padStart(2, "0"))
+              .join("");
+          }
+          function drawScene(canvas) {
+            canvas.width = 300;
+            canvas.height = 150;
+            const ctx = canvas.getContext("2d");
+            ctx.textBaseline = "top";
+            ctx.font = "16px Arial";
+            ctx.fillStyle = "#069";
+            ctx.fillText("intent-base canvas tampering", 8, 8);
+            ctx.fillStyle = "rgba(120, 80, 200, 0.8)";
+            ctx.fillRect(20, 40, 180, 60);
+            ctx.strokeStyle = "#f90";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(220, 90, 36, 0, Math.PI * 1.35);
+            ctx.stroke();
+            return ctx;
+          }
+          self.onmessage = async () => {
+            try {
+              const canvas = new OffscreenCanvas(300, 150);
+              const ctx = drawScene(canvas);
+              const data = ctx.getImageData(0, 0, 300, 150).data;
+              self.postMessage({
+                ok: true,
+                getImageDataHash: await sha256Hex(data),
+              });
+            } catch (e) {
+              self.postMessage({ ok: false, error: String(e) });
+            }
+          };
+        `;
+        const blob = new Blob([workerSrc], { type: "application/javascript" });
+        const url = URL.createObjectURL(blob);
+        try {
+          const worker = new Worker(url);
+          const result = await new Promise((resolve, reject) => {
+            worker.onmessage = (e) => resolve(e.data);
+            worker.onerror = (e) => reject(e.message || "worker error");
+            worker.postMessage(null);
+          });
+          worker.terminate();
+          return result;
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      window.__intentBaseCollect = async function () {
+        const main = await collectMainCanvas();
+        const worker = await collectWorkerCanvas();
+        const derived = {
+          doubleReadStable:
+            main.getImageDataHash === main.getImageDataHashSecondRead,
+          readbackPathsMatch:
+            main.getImageDataHash === main.getImageDataHashAfterExport,
+          pngEncodingsMatch:
+            main.toDataURLPngHash === main.toBlobPngHash,
+          mainWorkerMatch:
+            worker.ok === true &&
+            main.getImageDataHash === worker.getImageDataHash,
+          workerOk: worker.ok === true,
+        };
+        return { main, worker, derived };
+      };
+    </script>
+  </body>
+</html>

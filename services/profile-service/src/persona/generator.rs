@@ -9,6 +9,8 @@ use intent_base_types::{
 };
 use sha2::{Digest, Sha256};
 
+use crate::chromium_version::{load_bound_chromium_version, ChromiumVersion};
+use crate::config::Config;
 use crate::error::ServiceError;
 use crate::persona::distributions::{
     LanguageProfile, CHROME_UA_MAJOR, CPU_VALUES, LANG_PROFILES, MEMORY_VALUES, SCREEN_PROFILES,
@@ -41,19 +43,19 @@ impl PersonaGenerator {
         let screen = pick(SCREEN_PROFILES, base[1]);
         let cpu = *pick(CPU_VALUES, base[2]);
         let memory = *pick(MEMORY_VALUES, base[3]);
-        let chrome_major = *pick(CHROME_UA_MAJOR, base[4]);
 
+        let chrome_version = resolve_chrome_version(&base);
         let canvas_noise_seed = derive_channel_seed(seed, "canvas");
         let audio_noise_seed = derive_channel_seed(seed, "audio");
         let fonts_seed = derive_channel_seed(seed, "fonts");
-        let ua_metadata = build_ua_metadata(chrome_major);
+        let ua_metadata = build_ua_metadata(&chrome_version);
         let (webgl_vendor, webgl_renderer) =
             derive_webgl_identity(seed, &ua_metadata.platform);
 
         let persona = PersonaV1 {
             schema_version: PERSONA_SCHEMA_VERSION,
             seed: seed.to_string(),
-            ua: build_ua(chrome_major),
+            ua: build_ua(&chrome_version),
             ua_metadata,
             accept_language: language.accept_language.to_string(),
             languages: language.languages.iter().map(|s| s.to_string()).collect(),
@@ -74,6 +76,21 @@ impl PersonaGenerator {
         };
 
         Ok(persona)
+    }
+}
+
+/// Prefer the installed Chromium build version; fall back to seed-stable major.
+fn resolve_chrome_version(base: &[u8]) -> ChromiumVersion {
+    if let Ok(config) = Config::from_env() {
+        if let Some(bound) = load_bound_chromium_version(&config) {
+            return bound;
+        }
+    }
+    let chrome_major = *pick(CHROME_UA_MAJOR, base[4]);
+    let full = format!("{chrome_major}.0.0.0");
+    ChromiumVersion {
+        major: chrome_major,
+        full,
     }
 }
 
@@ -112,16 +129,17 @@ pub fn derive_channel_seed(seed: &str, label: &str) -> String {
     hex_encode(&digest)
 }
 
-fn build_ua(chrome_major: u16) -> String {
+fn build_ua(chrome: &ChromiumVersion) -> String {
     format!(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \
-         Chrome/{chrome_major}.0.0.0 Safari/537.36"
+         Chrome/{}.0.0.0 Safari/537.36",
+        chrome.major
     )
 }
 
-fn build_ua_metadata(chrome_major: u16) -> UserAgentMetadata {
-    let major = chrome_major.to_string();
-    let full = format!("{chrome_major}.0.0.0");
+fn build_ua_metadata(chrome: &ChromiumVersion) -> UserAgentMetadata {
+    let major = chrome.major.to_string();
+    let full = chrome.full.clone();
     UserAgentMetadata {
         platform: "Windows".to_string(),
         platform_version: "10.0.0".to_string(),
@@ -153,15 +171,22 @@ fn build_ua_metadata(chrome_major: u16) -> UserAgentMetadata {
             },
             UserAgentBrandVersion {
                 brand: "Google Chrome".to_string(),
-                version: full,
+                version: full.clone(),
             },
         ],
+        ua_full_version: Some(full),
     }
+}
+
+/// Extract the Chrome major from a brand / fullVersionList entry.
+pub fn major_from_brand_version(version: &str) -> Option<u16> {
+    version.split('.').next()?.parse().ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::chromium_version::chrome_major_from_ua;
     use crate::persona::distributions::{CPU_VALUES, MEMORY_VALUES};
     use crate::persona::hash::persona_hash;
 
@@ -178,6 +203,39 @@ mod tests {
         let a = PersonaGenerator::generate("seed-1", &PersonaHints::default()).unwrap();
         let b = PersonaGenerator::generate("seed-2", &PersonaHints::default()).unwrap();
         assert_ne!(persona_hash(&a).unwrap(), persona_hash(&b).unwrap());
+    }
+
+    #[test]
+    fn version_chain_is_internally_consistent() {
+        let p = PersonaGenerator::generate("seed-vchain", &PersonaHints::default()).unwrap();
+        let ua_major = chrome_major_from_ua(&p.ua).expect("ua major");
+        let hints_major = p
+            .ua_metadata
+            .brands
+            .iter()
+            .find(|b| b.brand.contains("Chrome") || b.brand == "Chromium")
+            .and_then(|b| major_from_brand_version(&b.version))
+            .expect("brand major");
+        let full_major = p
+            .ua_metadata
+            .full_version_list
+            .iter()
+            .find(|b| b.brand == "Google Chrome")
+            .and_then(|b| major_from_brand_version(&b.version))
+            .expect("full major");
+        assert_eq!(ua_major, hints_major);
+        assert_eq!(ua_major, full_major);
+        assert_eq!(
+            p.ua_metadata.ua_full_version.as_deref(),
+            Some(
+                p.ua_metadata
+                    .full_version_list
+                    .iter()
+                    .find(|b| b.brand == "Google Chrome")
+                    .map(|b| b.version.as_str())
+                    .expect("chrome full")
+            )
+        );
     }
 
     #[test]

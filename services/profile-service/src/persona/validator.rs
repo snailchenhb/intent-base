@@ -4,8 +4,10 @@ use std::path::Path;
 
 use intent_base_types::PersonaV1;
 
+use crate::chromium_version::{chrome_major_from_ua, load_chromium_version, ChromiumVersion};
 use crate::error::ServiceError;
 use crate::persona::distributions::{CPU_VALUES, MEMORY_VALUES};
+use crate::persona::generator::major_from_brand_version;
 use crate::persona::migrate::parse_persona_json;
 use crate::persona::schema::PERSONA_SCHEMA_VERSION;
 
@@ -79,7 +81,74 @@ pub fn validate_persona(persona: &PersonaV1) -> Result<(), ServiceError> {
     if !persona.webgl_renderer.starts_with("ANGLE (") {
         return fail("webglRenderer must be an ANGLE GPU string");
     }
+    crate::persona::webgl::validate_webgl_chain(
+        &persona.webgl_vendor,
+        &persona.webgl_renderer,
+        &persona.ua_metadata.platform,
+    )
+    .map_err(validation_err)?;
+    validate_version_chain(persona)?;
     Ok(())
+}
+
+/// F-011: `ua`, brands, fullVersionList, and uaFullVersion must share one major.
+fn validate_version_chain(persona: &PersonaV1) -> Result<(), ServiceError> {
+    let ua_major = chrome_major_from_ua(&persona.ua)
+        .ok_or_else(|| validation_err("ua must contain Chrome/<major>"))?;
+
+    for brand in &persona.ua_metadata.brands {
+        if brand.brand.contains("Chromium") || brand.brand.contains("Chrome") {
+            let major = major_from_brand_version(&brand.version)
+                .ok_or_else(|| validation_err(format!("invalid brand version for {}", brand.brand)))?;
+            if major != ua_major {
+                return fail(format!(
+                    "uaMetadata.brands {} major {major} != ua major {ua_major}",
+                    brand.brand
+                ));
+            }
+        }
+    }
+
+    if let Some(chrome_full) = persona
+        .ua_metadata
+        .full_version_list
+        .iter()
+        .find(|b| b.brand == "Google Chrome")
+    {
+        let full_major = major_from_brand_version(&chrome_full.version).ok_or_else(|| {
+            validation_err("uaMetadata.fullVersionList Google Chrome version invalid")
+        })?;
+        if full_major != ua_major {
+            return fail(format!(
+                "fullVersionList major {full_major} != ua major {ua_major}"
+            ));
+        }
+        if let Some(explicit) = persona.ua_metadata.ua_full_version.as_deref() {
+            if explicit != chrome_full.version {
+                return fail(
+                    "uaMetadata.uaFullVersion must match Google Chrome fullVersionList entry",
+                );
+            }
+        }
+    } else {
+        return fail("uaMetadata.fullVersionList must include Google Chrome");
+    }
+
+    Ok(())
+}
+
+/// Whether persona UA major matches the installed Chromium binary (if manifest exists).
+pub fn chromium_binary_mismatch(
+    persona: &PersonaV1,
+    chrome_exe: &std::path::Path,
+) -> Option<ChromiumVersion> {
+    let bound = load_chromium_version(chrome_exe)?;
+    let ua_major = chrome_major_from_ua(&persona.ua)?;
+    if ua_major != bound.major {
+        Some(bound)
+    } else {
+        None
+    }
 }
 
 /// Whether the persona at `path` must be regenerated before use: the file is
@@ -108,7 +177,11 @@ pub fn needs_regeneration(path: &Path, expected_schema_version: i64) -> bool {
 }
 
 fn fail(message: impl Into<String>) -> Result<(), ServiceError> {
-    Err(ServiceError::PersonaValidationFailed(message.into()))
+    Err(validation_err(message))
+}
+
+fn validation_err(message: impl Into<String>) -> ServiceError {
+    ServiceError::PersonaValidationFailed(message.into())
 }
 
 #[cfg(test)]

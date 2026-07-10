@@ -1,6 +1,6 @@
 [project]
 name = "intent-base-sdk"
-version = "1.0.0"
+version = "1.1.0"
 description = "intent-base Python SDK: launch isolated Profiles via the local Profile Service and drive them with Playwright over CDP."
 readme = "README.md"
 requires-python = ">=3.9"

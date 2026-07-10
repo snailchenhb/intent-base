@@ -3,7 +3,7 @@
  *
  * Serves tools/detection-pages over http://127.0.0.1 (required for SharedWorker /
  * ServiceWorker), launches intent-base Profiles, and asserts:
- *   - main / dedicated / shared / service navigator fields match each other
+ *   - main UA Chrome version matches profile A persona (fetched from Profile Service)
  *   - WebGL unmasked vendor/renderer match between main and dedicated worker
  *   - enumerateDevices deviceId/groupId differ across two Profiles (seeds)
  *   - default / communications sentinel ids are preserved when present
@@ -24,6 +24,8 @@ import { fileURLToPath } from "node:url";
 import { launchProfile } from "@intent-base/sdk";
 
 import { artifactsDir, getFlag, requireProfileId, timestamp } from "./_util.js";
+
+const DEFAULT_SERVICE_URL = "http://127.0.0.1:17390";
 
 const NAV_KEYS = [
   "userAgent",
@@ -291,11 +293,44 @@ function nonEmptyDeviceIds(rows: MediaDeviceRow[]): string[] {
     .filter((id) => id.length > 0 && id !== "default" && id !== "communications");
 }
 
+/** Extract the `Chrome/<version>` token from a UA string. */
+function chromeVersionToken(ua: string): string | null {
+  const match = ua.match(/Chrome\/[\d.]+/);
+  return match ? match[0] : null;
+}
+
+/** True when the probe UA carries the same Chrome version as the persona UA. */
+function probeUaMatchesPersona(probeUa: string, personaUa: string): boolean {
+  const expected = chromeVersionToken(personaUa);
+  if (!expected) {
+    return probeUa === personaUa;
+  }
+  return probeUa.includes(expected);
+}
+
+async function fetchPersonaUa(
+  profileId: string,
+  serviceUrl: string,
+): Promise<string> {
+  const base = serviceUrl.replace(/\/$/, "");
+  const res = await fetch(`${base}/api/v1/profiles/${profileId}/persona`);
+  if (!res.ok) {
+    throw new Error(
+      `failed to fetch persona for ${profileId}: HTTP ${res.status}`,
+    );
+  }
+  const persona = (await res.json()) as { ua?: string };
+  if (!persona.ua?.trim()) {
+    throw new Error(`persona for ${profileId} is missing ua`);
+  }
+  return persona.ua;
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const profileA = getFlag(args, "profile-a") ?? requireProfileId(args);
   const profileB = getFlag(args, "profile-b") ?? "profile_109dd5b4d2514dc3b9d988862296d223";
-  const serviceUrl = getFlag(args, "service-url");
+  const serviceUrl = getFlag(args, "service-url") ?? DEFAULT_SERVICE_URL;
   const timeoutMs = Number.parseInt(getFlag(args, "timeout-ms") ?? "90000", 10);
   const port = Number.parseInt(getFlag(args, "port") ?? "8765", 10);
 
@@ -313,6 +348,9 @@ async function main(): Promise<void> {
   console.log("profile B:", profileB);
 
   try {
+    const personaUaA = await fetchPersonaUa(profileA, serviceUrl);
+    const expectedChromeToken = chromeVersionToken(personaUaA);
+
     const { probe, media: mediaA } = await runProbe(profileA, serviceUrl, probeUrl, timeoutMs);
     let mediaB: MediaDeviceRow[] = [];
     try {
@@ -326,7 +364,10 @@ async function main(): Promise<void> {
     const mediaHasIds = idsA.length > 0 && idsB.length > 0;
 
     const gates = {
-      f008c_main_has_persona_ua: probe.main.userAgent.includes("Chrome/126"),
+      f008c_main_has_persona_ua: probeUaMatchesPersona(
+        probe.main.userAgent,
+        personaUaA,
+      ),
       f008c_nav_main_eq_dedicated: navEqual(probe.main, probe.dedicated),
       f008c_nav_main_eq_shared: navEqual(probe.main, probe.shared),
       f008c_nav_main_eq_service: navEqual(probe.main, probe.service),
@@ -360,6 +401,8 @@ async function main(): Promise<void> {
       probeUrl,
       profileA,
       profileB,
+      expectedPersonaUa: personaUaA,
+      expectedChromeToken,
       probe,
       mediaA,
       mediaB,

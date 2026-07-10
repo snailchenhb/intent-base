@@ -103,8 +103,11 @@
         }
 
         const fullVersionList = highEntropy?.fullVersionList ?? null;
+        const uaFullVersion = highEntropy?.uaFullVersion ?? null;
         const uaMajor = chromeMajorFromUa(ua);
         const hintsMajor = majorFromFullVersionList(fullVersionList);
+        const chromeFull = fullVersionList?.find((b) => b.brand === "Google Chrome")
+          ?.version;
 
         return {
           userAgent: ua,
@@ -120,6 +123,9 @@
               uaMajor !== null && hintsMajor !== null
                 ? uaMajor === hintsMajor
                 : null,
+            uaFullVersion,
+            uaFullVersionMatchesList:
+              uaFullVersion && chromeFull ? uaFullVersion === chromeFull : null,
           },
         };
       }

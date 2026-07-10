@@ -424,8 +424,12 @@ if ($GenerateSbom) {
     Write-Step "Generating SBOM (-GenerateSbom)"
     $sbomScript = Join-Path $PSScriptRoot "sbom.ps1"
     & $sbomScript -Version $Version -OutputDir $OutputDir
-    if ($LASTEXITCODE -ne 0) {
+    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
         throw "sbom.ps1 failed with exit code $LASTEXITCODE"
+    }
+    $spdxPath = Join-Path $OutputDir "sbom.spdx.json"
+    if (-not (Test-Path -LiteralPath $spdxPath)) {
+        throw "sbom.ps1 did not produce sbom.spdx.json"
     }
     foreach ($sbomName in @("sbom-node.cdx.json", "sbom-rust.cdx.json", "sbom.spdx.json")) {
         $sbomPath = Join-Path $OutputDir $sbomName

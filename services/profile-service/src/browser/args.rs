@@ -16,11 +16,13 @@ pub struct LaunchArgs {
 /// full persona avoids leaking the persona model into the launch path and makes
 /// it explicit that only screen geometry feeds the command line; every other
 /// field rides the Browser -> Renderer persona Mojo channel.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct PersonaLaunchView {
     pub screen_width: u32,
     pub screen_height: u32,
     pub device_scale_factor: f32,
+    /// BCP47 primary language (persona `languages[0]`), injected as `--lang`.
+    pub primary_language: String,
 }
 
 /// Default window geometry used when a Profile has no persona snapshot yet.
@@ -59,6 +61,9 @@ const FORBIDDEN_PREFIXES: &[&str] = &[
     // must not override them via extra_args.
     "--force-device-scale-factor",
     "--window-size",
+    // F-012: primary locale is derived from persona languages so Intl and the
+    // browser application locale match the persona chain.
+    "--lang",
     // Proxy flags are owned by the Profile's proxy config (stage 3); callers
     // must not override them via extra_args or the Profile/proxy binding breaks.
     "--proxy-server",
@@ -109,6 +114,9 @@ pub fn build_launch_args(
                 "--force-device-scale-factor={}",
                 format_scale_factor(persona.device_scale_factor)
             ));
+            if !persona.primary_language.is_empty() {
+                args.push(format!("--lang={}", persona.primary_language));
+            }
         }
         None => args.push(DEFAULT_WINDOW_SIZE.to_string()),
     }
@@ -197,6 +205,7 @@ mod tests {
             screen_width: 1920,
             screen_height: 1080,
             device_scale_factor: 1.0,
+            primary_language: "en-GB".to_string(),
         }
     }
 
@@ -244,9 +253,14 @@ mod tests {
     #[test]
     fn allows_benign_extra_arg() {
         let profile = sample_profile();
-        let built =
-            build_launch_args(&profile, None, None, &["--lang=en-US".to_string()]).unwrap();
-        assert!(built.args.iter().any(|a| a == "--lang=en-US"));
+        let built = build_launch_args(
+            &profile,
+            None,
+            None,
+            &["--disable-gpu".to_string()],
+        )
+        .unwrap();
+        assert!(built.args.iter().any(|a| a == "--disable-gpu"));
     }
 
     #[test]
@@ -350,6 +364,7 @@ mod tests {
             screen_width: 2560,
             screen_height: 1440,
             device_scale_factor: 1.25,
+            primary_language: "en-GB".to_string(),
         };
         let built = build_launch_args(&profile, Some(&persona), None, &[]).unwrap();
         assert!(built
@@ -367,6 +382,27 @@ mod tests {
             Some(&persona),
             None,
             &["--window-size=800,600".to_string()]
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn includes_persona_lang_switch() {
+        let profile = sample_profile();
+        let persona = sample_persona();
+        let built = build_launch_args(&profile, Some(&persona), None, &[]).unwrap();
+        assert!(built.args.iter().any(|a| a == "--lang=en-GB"));
+    }
+
+    #[test]
+    fn rejects_lang_override_via_extra_args_with_persona() {
+        let profile = sample_profile();
+        let persona = sample_persona();
+        assert!(build_launch_args(
+            &profile,
+            Some(&persona),
+            None,
+            &["--lang=zh-CN".to_string()]
         )
         .is_err());
     }

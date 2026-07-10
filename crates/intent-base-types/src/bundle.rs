@@ -118,6 +118,7 @@ mod tests {
                     version: "120".to_string(),
                 }],
                 full_version_list: vec![],
+                ua_full_version: None,
             },
             accept_language: "en-US,en".to_string(),
             languages: vec!["en-US".to_string()],

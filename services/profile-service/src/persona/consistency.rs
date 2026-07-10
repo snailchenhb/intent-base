@@ -10,6 +10,7 @@ use crate::persona::distributions::LANG_PROFILES;
 pub const MISSING_PROXY_GEO: &str = "MISSING_PROXY_GEO";
 pub const TIMEZONE_PROXY_COUNTRY_MISMATCH: &str = "TIMEZONE_PROXY_COUNTRY_MISMATCH";
 pub const LANGUAGE_PROXY_COUNTRY_MISMATCH: &str = "LANGUAGE_PROXY_COUNTRY_MISMATCH";
+pub const CHROMIUM_VERSION_MISMATCH: &str = "CHROMIUM_VERSION_MISMATCH";
 
 /// A single non-fatal consistency warning.
 #[derive(Debug, Clone, PartialEq)]
@@ -76,6 +77,28 @@ pub fn check_proxy_geo_consistency(
     }
 
     warnings
+}
+
+/// Warn when persona UA major differs from the installed Chromium manifest.
+pub fn check_chromium_version_consistency(
+    persona: &PersonaV1,
+    chrome_exe: &std::path::Path,
+) -> Vec<ConsistencyWarning> {
+    let Some(bound) =
+        crate::persona::validator::chromium_binary_mismatch(persona, chrome_exe)
+    else {
+        return Vec::new();
+    };
+    let ua_major = crate::chromium_version::chrome_major_from_ua(&persona.ua)
+        .map(|m| m.to_string())
+        .unwrap_or_else(|| "?".to_string());
+    vec![ConsistencyWarning::new(
+        CHROMIUM_VERSION_MISMATCH,
+        format!(
+            "persona Chrome major {ua_major} differs from installed Chromium major {}",
+            bound.major
+        ),
+    )]
 }
 
 /// Best-effort ISO country for the persona: match its timezone against the

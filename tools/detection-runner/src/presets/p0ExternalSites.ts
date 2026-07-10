@@ -17,6 +17,8 @@ export interface ExternalSitePreset {
   waitUntil?: WaitUntil;
   /** Extra idle time after navigation so async checks can finish rendering. */
   waitAfterLoadMs?: number;
+  /** Max wait for site-specific readiness probe after settle (BrowserScan). */
+  readinessTimeoutMs?: number;
   /** Capture a full-page screenshot (default true). */
   screenshot?: boolean;
   /** Snapshot page HTML (always true for external; kept for documentation). */
@@ -33,14 +35,15 @@ export const P0_EXTERNAL_SITES: ExternalSitePreset[] = [
     // checks a generous settle window to render before the screenshot/HTML snapshot.
     url: "https://www.browserscan.net/",
     waitUntil: "load",
-    waitAfterLoadMs: 15000,
+    waitAfterLoadMs: 25000,
+    readinessTimeoutMs: 60000,
     screenshot: true,
     html: true,
   },
   {
     id: "creepjs",
     url: "https://abrahamjuliot.github.io/creepjs/",
-    waitUntil: "networkidle",
+    waitUntil: "load",
     waitAfterLoadMs: 12000,
     screenshot: true,
     html: true,
@@ -48,7 +51,7 @@ export const P0_EXTERNAL_SITES: ExternalSitePreset[] = [
   {
     id: "sannysoft",
     url: "https://bot.sannysoft.com/",
-    waitUntil: "networkidle",
+    waitUntil: "load",
     waitAfterLoadMs: 8000,
     screenshot: true,
     html: true,

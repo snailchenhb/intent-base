@@ -7,11 +7,15 @@
  */
 
 import type { ArtifactWriter } from "./artifacts.js";
-import type { DetectionTarget } from "./pages.js";
+import type { DetectionTarget, WaitUntil } from "./pages.js";
 
 export interface PageLike {
   goto(url: string, options?: unknown): Promise<unknown>;
   evaluate<T = unknown>(fn: () => T | Promise<T>): Promise<T>;
+  waitForFunction?(
+    fn: () => boolean,
+    options?: { timeout?: number },
+  ): Promise<unknown>;
   screenshot(options: { path: string; fullPage?: boolean }): Promise<unknown>;
   content(): Promise<string>;
   title(): Promise<string>;
@@ -98,6 +102,52 @@ function fallbackCollector(): unknown {
   };
 }
 
+/** Playwright removed `networkidle`; map legacy presets to `load`. */
+export function resolveWaitUntil(raw: WaitUntil | undefined): WaitUntil {
+  const value = raw ?? "load";
+  if (value === "networkidle") {
+    process.stderr.write(
+      "[detection-runner] waitUntil=networkidle is deprecated; using load instead\n",
+    );
+    return "load";
+  }
+  return value;
+}
+
+/** Wait until BrowserScan main panel fields are populated (not `.` placeholders). */
+function browserscanReadyProbe(): boolean {
+  const g = globalThis as { document?: { body?: { innerText?: string } } };
+  const text = g.document?.body?.innerText ?? "";
+  // Static labels like "Browser" / "Platform" exist before async checks finish.
+  const hasBrowserValue =
+    /Chrome\/\d+/i.test(text) ||
+    (/Browser[\s\S]{0,60}(Windows|Mac|Linux|Android|Chrome)/i.test(text) &&
+      !/Browser[\s\n]+\.\.\./i.test(text));
+  const hasPlatformValue =
+    /Platform[\s\S]{0,60}(Windows|Mac|Linux|Android)/i.test(text) &&
+    !/Platform[\s\n]+\.\.\./i.test(text);
+  const hasHardwareSection =
+    /\d+\s*cores?/i.test(text) ||
+    /Memory[\s\S]{0,24}\d+\s*GB/i.test(text);
+  return hasBrowserValue || hasPlatformValue || hasHardwareSection;
+}
+
+async function waitForExternalReadiness(
+  page: PageLike,
+  target: DetectionTarget,
+): Promise<string | null> {
+  if (target.id !== "browserscan" || typeof page.waitForFunction !== "function") {
+    return null;
+  }
+  const timeout = target.readinessTimeoutMs ?? 60_000;
+  try {
+    await page.waitForFunction(browserscanReadyProbe, { timeout });
+    return null;
+  } catch (err) {
+    return `browserscan readiness probe timed out after ${timeout}ms: ${String(err)}`;
+  }
+}
+
 export async function collectTarget(
   page: PageLike,
   target: DetectionTarget,
@@ -135,7 +185,7 @@ export async function collectTarget(
 
   try {
     await page.goto(target.url, {
-      waitUntil: target.waitUntil ?? "load",
+      waitUntil: resolveWaitUntil(target.waitUntil),
       timeout: target.timeoutMs,
     });
     finalUrl = page.url();
@@ -144,6 +194,11 @@ export async function collectTarget(
       await new Promise((resolve) =>
         setTimeout(resolve, target.waitAfterLoadMs),
       );
+    }
+
+    const readinessErr = await waitForExternalReadiness(page, target);
+    if (readinessErr) {
+      errors.push(readinessErr);
     }
 
     const hasCollector = await page.evaluate(

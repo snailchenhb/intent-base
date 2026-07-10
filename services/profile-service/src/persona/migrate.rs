@@ -76,6 +76,14 @@ fn inject_missing_fields(value: &mut serde_json::Value) -> Result<(), String> {
 }
 
 fn normalize_legacy_fields(persona: &mut PersonaV1) {
+    if persona.ua_metadata.ua_full_version.as_deref().unwrap_or("").is_empty() {
+        persona.ua_metadata.ua_full_version = persona
+            .ua_metadata
+            .full_version_list
+            .iter()
+            .find(|b| b.brand == "Google Chrome")
+            .map(|b| b.version.clone());
+    }
     if persona.fonts_seed.len() < MIN_NOISE_SEED_LEN {
         persona.fonts_seed = derive_channel_seed(&persona.seed, "fonts");
     }

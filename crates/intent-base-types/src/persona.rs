@@ -45,6 +45,9 @@ pub struct UserAgentMetadata {
     pub mobile: bool,
     pub brands: Vec<UserAgentBrandVersion>,
     pub full_version_list: Vec<UserAgentBrandVersion>,
+    /// High-entropy `uaFullVersion` / `UserAgentMetadata.full_version`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ua_full_version: Option<String>,
 }
 
 /// A single `(brand, version)` pair in a Client Hints brand list.

@@ -62,7 +62,13 @@ pub fn generate_and_write(
     let persona = PersonaGenerator::generate(seed, hints)?;
     validator::validate_persona(&persona)?;
     let persona_hash = writer::write_persona_snapshot(persona_path, &persona)?;
-    let warnings = consistency::check_proxy_geo_consistency(&persona, hints.proxy_geo.as_ref());
+    let mut warnings = consistency::check_proxy_geo_consistency(&persona, hints.proxy_geo.as_ref());
+    if let Ok(config) = crate::config::Config::from_env() {
+        warnings.extend(consistency::check_chromium_version_consistency(
+            &persona,
+            &config.chromium_exe_path,
+        ));
+    }
     let summary = build_summary(&persona, &persona_hash, &warnings);
 
     Ok(GeneratedPersona {

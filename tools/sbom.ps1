@@ -26,6 +26,62 @@ function Write-Step([string]$Message) {
     Write-Host "==> $Message" -ForegroundColor Cyan
 }
 
+function Resolve-ToolPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Name
+    )
+
+    $cmd = Get-Command $Name -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $cmd) {
+        throw "command not found: $Name"
+    }
+
+    if ($cmd.CommandType -eq "Application") {
+        return $cmd.Source
+    }
+
+    $dir = Split-Path -Parent $cmd.Source
+    foreach ($candidate in @("$Name.cmd", "$Name.exe", "$Name.bat")) {
+        $path = Join-Path $dir $candidate
+        if (Test-Path -LiteralPath $path) {
+            return (Resolve-Path -LiteralPath $path).Path
+        }
+    }
+
+    return $cmd.Source
+}
+
+function Invoke-External {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath,
+        [string[]]$ArgumentList = @()
+    )
+
+    $resolvedPath = Resolve-ToolPath -Name $FilePath
+    $proc = Start-Process `
+        -FilePath $resolvedPath `
+        -ArgumentList $ArgumentList `
+        -WorkingDirectory (Get-Location).Path `
+        -Wait `
+        -PassThru `
+        -NoNewWindow
+
+    if ($proc.ExitCode -ne 0) {
+        $cmd = "$FilePath $($ArgumentList -join ' ')"
+        throw "command failed with exit code $($proc.ExitCode): $cmd"
+    }
+}
+
+function Get-PnpmMajorVersion {
+    $pnpm = Get-Command pnpm -ErrorAction SilentlyContinue
+    if (-not $pnpm) { return $null }
+    $raw = (& pnpm --version 2>$null).Trim()
+    if ($raw -match '^(\d+)') { return [int]$Matches[1] }
+    return $null
+}
+
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 if (-not $OutputDir) {
     $OutputDir = Join-Path $RepoRoot "dist\release\v$Version"
@@ -38,17 +94,23 @@ $rustOut = Join-Path $OutputDir "sbom-rust.cdx.json"
 $spdxOut = Join-Path $OutputDir "sbom.spdx.json"
 $notes = @()
 
-Write-Step "Node SBOM (cyclonedx-npm)"
+Write-Step "Node SBOM"
 Push-Location $RepoRoot
 try {
-    pnpm dlx --yes @cyclonedx/cyclonedx-npm `
-        --output-file $nodeOut `
-        --omit dev `
-        --spec-version 1.5 `
-        --package-lock-only `
-        --ignore-npm-errors 2>&1 | Out-Host
+    $pnpmMajor = Get-PnpmMajorVersion
+    if ($pnpmMajor -ge 11) {
+        Write-Host "  using pnpm sbom (pnpm $pnpmMajor.x)" -ForegroundColor DarkGray
+        Invoke-External -FilePath "pnpm" -ArgumentList @(
+            "sbom", "--sbom-format", "cyclonedx", "--prod", "--lockfile-only", "--out", $nodeOut
+        )
+    } else {
+        Write-Host "  using @cyclonedx/cdxgen (pnpm workspace)" -ForegroundColor DarkGray
+        Invoke-External -FilePath "pnpm" -ArgumentList @(
+            "dlx", "@cyclonedx/cdxgen", "-o", $nodeOut, "--spec-version", "1.5"
+        )
+    }
     if (-not (Test-Path -LiteralPath $nodeOut)) {
-        throw "cyclonedx-npm did not produce $nodeOut"
+        throw "Node SBOM tool did not produce $nodeOut"
     }
 } catch {
     $notes += "Node SBOM failed: $($_.Exception.Message)"
@@ -59,17 +121,53 @@ try {
 
 Write-Step "Rust SBOM (cargo-cyclonedx)"
 Push-Location $RepoRoot
+$generatedRust = @()
 try {
     $cyclonedx = Get-Command cargo-cyclonedx -ErrorAction SilentlyContinue
     if (-not $cyclonedx) {
-        cargo install cargo-cyclonedx --locked 2>&1 | Out-Host
+        Write-Host "  installing cargo-cyclonedx..." -ForegroundColor DarkGray
+        Invoke-External -FilePath "cargo" -ArgumentList @("install", "cargo-cyclonedx", "--locked")
         $cyclonedx = Get-Command cargo-cyclonedx -ErrorAction SilentlyContinue
     }
-    if ($cyclonedx) {
-        cargo cyclonedx --format json --output $rustOut --all-features --workspace 2>&1 | Out-Host
-    } else {
-        throw "cargo-cyclonedx unavailable"
+    if (-not $cyclonedx) {
+        throw "cargo-cyclonedx unavailable after install"
     }
+
+    $manifestPath = Join-Path $RepoRoot "services\profile-service\Cargo.toml"
+    Invoke-External -FilePath "cargo" -ArgumentList @(
+        "cyclonedx",
+        "--manifest-path", $manifestPath,
+        "--format", "json",
+        "--all-features",
+        "--spec-version", "1.5"
+    )
+
+    $rustSourceDirs = @(
+        (Join-Path $RepoRoot "services\profile-service"),
+        (Join-Path $RepoRoot "crates\intent-base-types"),
+        (Join-Path $RepoRoot "apps\desktop\src-tauri")
+    )
+    $generatedRust = @(
+        foreach ($dir in $rustSourceDirs) {
+            if (-not (Test-Path -LiteralPath $dir)) { continue }
+            Get-ChildItem -Path $dir -File -ErrorAction SilentlyContinue |
+                Where-Object {
+                    $_.LastWriteTime -gt (Get-Date).AddMinutes(-5) -and
+                    ($_.Name -like "*.cdx.json" -or $_.Name -eq "sbom-rust.json")
+                }
+        }
+    )
+    $primary = Join-Path $RepoRoot "services\profile-service\profile-service.cdx.json"
+    if (Test-Path -LiteralPath $primary) {
+        Copy-Item -LiteralPath $primary -Destination $rustOut -Force
+    } elseif ($generatedRust.Count -gt 0) {
+        Copy-Item -LiteralPath $generatedRust[0].FullName -Destination $rustOut -Force
+    }
+
+    foreach ($artifact in $generatedRust) {
+        Remove-Item -LiteralPath $artifact.FullName -Force -ErrorAction SilentlyContinue
+    }
+
     if (-not (Test-Path -LiteralPath $rustOut)) {
         throw "cargo cyclonedx did not produce $rustOut"
     }
@@ -155,3 +253,8 @@ Write-Host "  Output: $OutputDir"
 if (Test-Path -LiteralPath $nodeOut) { Write-Host "  - sbom-node.cdx.json" }
 if (Test-Path -LiteralPath $rustOut) { Write-Host "  - sbom-rust.cdx.json" }
 Write-Host "  - sbom.spdx.json"
+if ($notes.Count -gt 0) {
+    Write-Host "  warnings: $($notes.Count) (see sbom.spdx.json notes)" -ForegroundColor Yellow
+}
+
+exit 0
