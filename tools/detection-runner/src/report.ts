@@ -3,6 +3,13 @@
 import type { ArtifactWriter } from "./artifacts.js";
 import type { PageCollectionResult } from "./collect.js";
 
+export interface GateResult {
+  name: string;
+  ok: boolean;
+  actual?: unknown;
+  expected?: unknown;
+}
+
 export interface DetectionSummary {
   webdriver?: boolean;
   userAgent?: string;
@@ -15,6 +22,7 @@ export interface DetectionSummary {
   audioHash?: string;
   webrtcLocalIpLeak?: boolean;
   errors: string[];
+  gates?: GateResult[];
 }
 
 export interface DetectionReport {
@@ -85,6 +93,13 @@ export function buildSummary(targets: PageCollectionResult[]): DetectionSummary 
     const webrtc = asRecord(data.webrtc);
     if (webrtc && typeof webrtc.localIpLeak === "boolean") {
       summary.webrtcLocalIpLeak = webrtc.localIpLeak;
+    }
+
+    const derived = asRecord(data.derived);
+    if (derived && Array.isArray(derived.gates)) {
+      summary.gates = (summary.gates ?? []).concat(
+        derived.gates as GateResult[],
+      );
     }
   }
 

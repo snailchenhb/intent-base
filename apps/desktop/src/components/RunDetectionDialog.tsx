@@ -16,7 +16,7 @@ const SUITES: Array<{ value: DetectionSuite; label: string }> = [
   { value: "basic", label: "基础（webdriver / UA / 屏幕）" },
   { value: "canvas-audio-webrtc", label: "Canvas / Audio / WebRTC" },
   { value: "worker-webgl", label: "Worker / WebGL（F-008）" },
-  { value: "p1-local", label: "v0.4 探针（Fonts / 硬件 / Hints / Locale）" },
+  { value: "p1-local", label: "P1 本地探针（Fonts / FJ / CreepJS / WebGL / Botty）" },
   { value: "all", label: "全部" },
 ];
 

@@ -13,9 +13,13 @@ export type LocalSuite =
   | "worker-webgl"
   | "fonts"
   | "hardware-deep"
+  | "screen-media"
   | "client-hints"
   | "locale"
-  | "webgl-deep";
+  | "webgl-deep"
+  | "fingerprintjs-local"
+  | "botty-basic"
+  | "creepjs-stable";
 
 export type Suite = LocalSuite | "p1-local" | "all";
 
@@ -54,9 +58,13 @@ const LOCAL_PAGES: Record<LocalSuite, string> = {
   "worker-webgl": "worker-webgl-probe.html",
   fonts: "fonts-probe.html",
   "hardware-deep": "hardware-deep-probe.html",
+  "screen-media": "screen-media-probe.html",
   "client-hints": "client-hints-probe.html",
   locale: "locale-probe.html",
   "webgl-deep": "webgl-deep-probe.html",
+  "fingerprintjs-local": "fingerprintjs-local-probe.html",
+  "botty-basic": "botty-suite-probe.html",
+  "creepjs-stable": "creepjs-stable-probe.html",
 };
 
 const ALL_LOCAL_SUITES: LocalSuite[] = [
@@ -66,17 +74,25 @@ const ALL_LOCAL_SUITES: LocalSuite[] = [
   "worker-webgl",
   "fonts",
   "hardware-deep",
+  "screen-media",
   "client-hints",
   "locale",
   "webgl-deep",
+  "fingerprintjs-local",
+  "creepjs-stable",
+  "botty-basic",
 ];
 
 const P1_LOCAL_SUITES: LocalSuite[] = [
   "fonts",
+  "fingerprintjs-local",
+  "creepjs-stable",
+  "webgl-deep",
   "hardware-deep",
+  "botty-basic",
+  "screen-media",
   "client-hints",
   "locale",
-  "webgl-deep",
   "canvas-tampering",
 ];
 

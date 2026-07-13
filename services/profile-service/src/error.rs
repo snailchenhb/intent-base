@@ -111,6 +111,11 @@ pub enum ServiceError {
     #[error("cannot regenerate persona while the profile is running: {0}")]
     PersonaRegenerateRunning(String),
 
+    #[error("persona timezone does not match proxy exit timezone")]
+    GeoTimezoneMismatch {
+        warnings: Vec<intent_base_types::PersonaConsistencyWarning>,
+    },
+
     #[error("internal error: {0}")]
     Internal(String),
 }
@@ -152,6 +157,7 @@ impl ServiceError {
             ServiceError::PersonaWriteFailed(_) => "PERSONA_WRITE_FAILED",
             ServiceError::PersonaHashMismatch(_) => "PERSONA_HASH_MISMATCH",
             ServiceError::PersonaRegenerateRunning(_) => "PERSONA_REGENERATE_RUNNING",
+            ServiceError::GeoTimezoneMismatch { .. } => "GEO_TIMEZONE_MISMATCH",
             ServiceError::Internal(_) => "INTERNAL",
         }
     }
@@ -172,6 +178,7 @@ impl ServiceError {
             ServiceError::ProxyCheckFailed { .. } => StatusCode::BAD_GATEWAY,
             ServiceError::PersonaSchemaUnsupported(_)
             | ServiceError::PersonaRegenerateRunning(_) => StatusCode::CONFLICT,
+            ServiceError::GeoTimezoneMismatch { .. } => StatusCode::CONFLICT,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -179,7 +186,22 @@ impl ServiceError {
 
 impl IntoResponse for ServiceError {
     fn into_response(self) -> Response {
+        if let ServiceError::GeoTimezoneMismatch { warnings } = self {
+            #[derive(serde::Serialize)]
+            struct Body {
+                code: &'static str,
+                message: String,
+                warnings: Vec<intent_base_types::PersonaConsistencyWarning>,
+            }
+            let body = Body {
+                code: "GEO_TIMEZONE_MISMATCH",
+                message: "persona timezone does not match proxy exit timezone".to_string(),
+                warnings,
+            };
+            return (StatusCode::CONFLICT, Json(body)).into_response();
+        }
+        let status = self.status();
         let body = ApiErrorBody::new(self.code(), self.to_string());
-        (self.status(), Json(body)).into_response()
+        (status, Json(body)).into_response()
     }
 }

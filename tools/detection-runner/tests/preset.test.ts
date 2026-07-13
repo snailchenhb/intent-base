@@ -36,6 +36,16 @@ test("browserscan uses load wait strategy (F-001 regression)", () => {
   assert.equal(site?.url, "https://www.browserscan.net/");
 });
 
+test("creepjs-external preset is creepjs-only with extended settle", () => {
+  assert.ok(PRESET_NAMES.includes("creepjs-external"));
+  const sites = resolvePreset("creepjs-external");
+  assert.ok(sites);
+  assert.deepEqual(sites?.map((s) => s.id), ["creepjs"]);
+  const site = sites?.[0];
+  assert.ok((site?.waitAfterLoadMs ?? 0) >= 30000);
+  assert.ok((site?.readinessTimeoutMs ?? 0) >= 120000);
+});
+
 test("creepjs preset guards URL and settle window", () => {
   const site = P0_EXTERNAL_SITES.find((s) => s.id === "creepjs");
   assert.ok(site);

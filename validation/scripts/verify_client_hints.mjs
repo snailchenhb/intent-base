@@ -47,6 +47,15 @@ function secChUaMajor(value) {
   return m ? Number.parseInt(m[1], 10) : null;
 }
 
+function resolvePersonaUaFullVersion(persona) {
+  const uam = persona.uaMetadata ?? {};
+  if (uam.uaFullVersion) return uam.uaFullVersion;
+  const chrome = (uam.fullVersionList ?? []).find(
+    (b) => b.brand === "Google Chrome",
+  );
+  return chrome?.version ?? null;
+}
+
 async function main() {
   const personaPath = join(
     __dirname,
@@ -90,6 +99,7 @@ async function main() {
     const httpMajor = secChUaMajor(secChUa);
 
     const expectedMajor = hints.derived?.uaChromeMajor;
+    const personaUaFullVersion = resolvePersonaUaFullVersion(persona);
     const results = [
       {
         name: "derived.uaHintsMajorMatch",
@@ -111,8 +121,8 @@ async function main() {
       },
       {
         name: "persona uaFullVersion present",
-        ok: Boolean(persona.uaMetadata?.uaFullVersion),
-        actual: persona.uaMetadata?.uaFullVersion ?? null,
+        ok: Boolean(personaUaFullVersion),
+        actual: personaUaFullVersion,
         expected: "non-empty",
       },
     ];
@@ -120,7 +130,7 @@ async function main() {
     const report = {
       profileId: PROFILE_ID,
       personaUa: persona.ua,
-      personaUaFullVersion: persona.uaMetadata?.uaFullVersion ?? null,
+      personaUaFullVersion,
       hints,
       httpHeaders: headersJson?.headers ?? null,
       results,

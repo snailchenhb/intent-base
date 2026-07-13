@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>intent-base · botty mediaDevices probe (PR7)</title>
+  </head>
+  <body>
+    <h1>botty mediaDevices probe</h1>
+    <script>
+      window.__intentBaseCollect = async () => {
+        if (!navigator.mediaDevices?.enumerateDevices) {
+          return { error: "enumerateDevices unavailable", derived: {} };
+        }
+        if (navigator.mediaDevices.getUserMedia) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+              audio: true,
+              video: true,
+            });
+            stream.getTracks().forEach((t) => t.stop());
+          } catch {}
+        }
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const counts = { audioinput: 0, videoinput: 0, audiooutput: 0 };
+        for (const d of devices) {
+          if (counts[d.kind] != null) counts[d.kind] += 1;
+        }
+        const withIds = devices.filter((d) => d.deviceId && d.deviceId.length > 0);
+        return {
+          total: devices.length,
+          counts,
+          withIds: withIds.length,
+          sample: devices.slice(0, 5).map((d) => ({
+            kind: d.kind,
+            deviceIdLen: d.deviceId?.length ?? 0,
+            groupIdLen: d.groupId?.length ?? 0,
+            labelLen: d.label?.length ?? 0,
+          })),
+          derived: {
+            mediaDeviceIdsPresent: withIds.length > 0,
+            mediaHostNoIds: devices.length >= 0 && withIds.length === 0,
+            hasAudioVideoInputs:
+              counts.audioinput > 0 || counts.videoinput > 0,
+          },
+        };
+      };
+    </script>
+  </body>
+</html>

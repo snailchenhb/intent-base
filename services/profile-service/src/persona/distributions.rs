@@ -23,7 +23,10 @@ pub struct ScreenProfile {
     pub width: u32,
     pub height: u32,
     pub dpr: f32,
+    pub taskbar_reserved_height: u32,
 }
+
+pub const DEFAULT_TASKBAR_RESERVED_HEIGHT: u32 = 40;
 
 /// Chrome major versions to advertise. Kept current-ish; the exact value is
 /// seed-derived for stability.
@@ -55,21 +58,25 @@ pub const SCREEN_PROFILES: &[ScreenProfile] = &[
         width: 1920,
         height: 1080,
         dpr: 1.0,
+        taskbar_reserved_height: DEFAULT_TASKBAR_RESERVED_HEIGHT,
     },
     ScreenProfile {
         width: 1366,
         height: 768,
         dpr: 1.0,
+        taskbar_reserved_height: DEFAULT_TASKBAR_RESERVED_HEIGHT,
     },
     ScreenProfile {
         width: 1536,
         height: 864,
         dpr: 1.25,
+        taskbar_reserved_height: DEFAULT_TASKBAR_RESERVED_HEIGHT,
     },
     ScreenProfile {
         width: 1440,
         height: 900,
         dpr: 1.0,
+        taskbar_reserved_height: DEFAULT_TASKBAR_RESERVED_HEIGHT,
     },
 ];
 

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>intent-base · botty perf_memory probe (F-015 PR3)</title>
+  </head>
+  <body>
+    <h1>botty perf_memory probe</h1>
+    <script>
+      function analyzeCurve(samples) {
+        if (samples.length < 2) {
+          return { perfMemoryVariance: 0, perfMemorySpikeCount: 0 };
+        }
+        const ratios = samples.map((s) =>
+          s.total > 0 ? s.used / s.total : 0,
+        );
+        const mean =
+          ratios.reduce((a, b) => a + b, 0) / ratios.length;
+        const variance =
+          ratios.reduce((acc, r) => acc + (r - mean) ** 2, 0) / ratios.length;
+        let spikeCount = 0;
+        for (let i = 1; i < ratios.length; i += 1) {
+          const prev = ratios[i - 1];
+          const cur = ratios[i];
+          if (prev <= 0) continue;
+          const jump = Math.abs(cur - prev) / prev;
+          if (jump > 0.3) spikeCount += 1;
+        }
+        return {
+          perfMemoryVariance: variance,
+          perfMemorySpikeCount: spikeCount,
+        };
+      }
+
+      window.__intentBaseCollect = async () => {
+        const perf = performance;
+        if (!perf || !("memory" in perf)) {
+          return { error: "performance.memory unavailable", derived: {} };
+        }
+
+        const samples = [];
+        for (let i = 0; i < 100; i += 1) {
+          samples.push({
+            used: perf.memory.usedJSHeapSize,
+            total: perf.memory.totalJSHeapSize,
+            limit: perf.memory.jsHeapSizeLimit,
+          });
+          await new Promise((r) => setTimeout(r, 100));
+        }
+
+        const stats = analyzeCurve(samples);
+        const spikeThreshold = 25;
+
+        return {
+          sampleCount: samples.length,
+          first: samples[0],
+          last: samples[samples.length - 1],
+          samples,
+          derived: {
+            ...stats,
+            perfMemoryNoAutomationSpike: stats.perfMemorySpikeCount < spikeThreshold,
+          },
+        };
+      };
+    </script>
+  </body>
+</html>

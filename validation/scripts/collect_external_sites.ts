@@ -55,6 +55,7 @@ async function main(): Promise<void> {
   const profileId = requireProfileId(args);
   const serviceUrl = getFlag(args, "service-url");
   const suite = (getFlag(args, "suite") ?? "basic") as Suite;
+  const preset = getFlag(args, "preset") ?? "p0-external";
   const timeoutMs = Number.parseInt(getFlag(args, "timeout-ms") ?? "60000", 10);
 
   const outDir =
@@ -67,7 +68,7 @@ async function main(): Promise<void> {
     serviceUrl,
     outputDir: outDir,
     suite,
-    presets: ["p0-external"],
+    presets: [preset],
     urls: [],
     timeoutMs,
     screenshot: true,

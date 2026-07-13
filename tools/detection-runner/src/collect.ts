@@ -136,16 +136,45 @@ async function waitForExternalReadiness(
   page: PageLike,
   target: DetectionTarget,
 ): Promise<string | null> {
-  if (target.id !== "browserscan" || typeof page.waitForFunction !== "function") {
+  if (typeof page.waitForFunction !== "function") {
     return null;
   }
   const timeout = target.readinessTimeoutMs ?? 60_000;
-  try {
-    await page.waitForFunction(browserscanReadyProbe, { timeout });
-    return null;
-  } catch (err) {
-    return `browserscan readiness probe timed out after ${timeout}ms: ${String(err)}`;
+  if (target.id === "browserscan") {
+    try {
+      await page.waitForFunction(browserscanReadyProbe, { timeout });
+      return null;
+    } catch (err) {
+      return `browserscan readiness probe timed out after ${timeout}ms: ${String(err)}`;
+    }
   }
+  if (target.id === "creepjs") {
+    try {
+      await page.waitForFunction(() => {
+        const g = globalThis as unknown as {
+          document?: { body?: { innerText?: string } };
+        };
+        const text = g.document?.body?.innerText ?? "";
+        const hasFpId = /FP ID:[\s\S]{32,}/i.test(text);
+        const core = [
+          "WebGL",
+          "Canvas 2d",
+          "Audio",
+          "Fonts",
+          "Worker",
+          "Screen",
+        ];
+        const sectionsReady = core.every((title) =>
+          new RegExp(`${title}[\\s\\S]{0,120}[a-f0-9]{8}`, "i").test(text),
+        );
+        return hasFpId && sectionsReady;
+      }, { timeout });
+      return null;
+    } catch (err) {
+      return `creepjs readiness probe timed out after ${timeout}ms: ${String(err)}`;
+    }
+  }
+  return null;
 }
 
 export async function collectTarget(

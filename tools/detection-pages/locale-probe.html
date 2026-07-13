@@ -53,16 +53,118 @@
   <body>
     <h1>intent-base · locale probe (F-012)</h1>
     <p class="note">
-      Local probe for language / locale / timezone chain. Compare against
-      persona locale, languages, and timezone fields.
+      Local probe for language / locale / timezone / ICU / speech chain. Compare
+      against persona locale, languages, and timezone fields.
     </p>
     <table id="out"><tbody></tbody></table>
 
     <script>
-      function collectLocale() {
+      function primaryLang(tag) {
+        const normalized = String(tag || "").replace(/_/g, "-");
+        const dash = normalized.indexOf("-");
+        return (dash === -1 ? normalized : normalized.slice(0, dash)).toLowerCase();
+      }
+
+      function collectIntlSurfaces() {
         const dateOpts = Intl.DateTimeFormat().resolvedOptions();
         const numberOpts = Intl.NumberFormat().resolvedOptions();
         const collatorOpts = Intl.Collator().resolvedOptions();
+        const displayNamesOpts = new Intl.DisplayNames(undefined, {
+          type: "language",
+        }).resolvedOptions();
+        const listFormatOpts = new Intl.ListFormat(undefined, {
+          style: "long",
+          type: "disjunction",
+        }).resolvedOptions();
+        const pluralRulesOpts = new Intl.PluralRules().resolvedOptions();
+        const relativeTimeFormatOpts = new Intl.RelativeTimeFormat(undefined, {
+          localeMatcher: "best fit",
+          numeric: "auto",
+          style: "long",
+        }).resolvedOptions();
+
+        return {
+          dateTimeFormat: {
+            locale: dateOpts.locale,
+            calendar: dateOpts.calendar,
+            numberingSystem: dateOpts.numberingSystem,
+            timeZone: dateOpts.timeZone,
+            sample: new Intl.DateTimeFormat(undefined, {
+              month: "long",
+              timeZoneName: "long",
+            }).format(963644400000),
+          },
+          numberFormat: {
+            locale: numberOpts.locale,
+            numberingSystem: numberOpts.numberingSystem,
+            sample: new Intl.NumberFormat(undefined, {
+              notation: "compact",
+              compactDisplay: "long",
+            }).format(21000000),
+          },
+          collator: { locale: collatorOpts.locale },
+          displayNames: {
+            locale: displayNamesOpts.locale,
+            sampleEnUs: new Intl.DisplayNames(undefined, {
+              type: "language",
+            }).of("en-US"),
+          },
+          listFormat: {
+            locale: listFormatOpts.locale,
+            sample: new Intl.ListFormat(undefined, {
+              style: "long",
+              type: "disjunction",
+            }).format(["0", "1"]),
+          },
+          pluralRules: {
+            locale: pluralRulesOpts.locale,
+            sample: new Intl.PluralRules().select(1),
+          },
+          relativeTimeFormat: {
+            locale: relativeTimeFormatOpts.locale,
+            sample: new Intl.RelativeTimeFormat(undefined, {
+              localeMatcher: "best fit",
+              numeric: "auto",
+              style: "long",
+            }).format(1, "year"),
+          },
+        };
+      }
+
+      function collectSpeechVoices() {
+        const supported = "speechSynthesis" in window;
+        if (!supported) {
+          return { supported: false };
+        }
+        const voices = speechSynthesis.getVoices() || [];
+        const local = voices.filter((v) => v.localService);
+        const defaultLocal = voices.filter((v) => v.default && v.localService);
+        const defaultLocalVoice =
+          defaultLocal.length === 1 ? defaultLocal[0] : null;
+        const intlPrimary = primaryLang(
+          Intl.DateTimeFormat().resolvedOptions().locale,
+        );
+        const defaultVoiceLang = defaultLocalVoice
+          ? String(defaultLocalVoice.lang || "").replace(/_/g, "-")
+          : "";
+        return {
+          supported: true,
+          voiceCount: voices.length,
+          localVoiceCount: local.length,
+          defaultLocalVoiceCount: defaultLocal.length,
+          defaultVoiceName: defaultLocalVoice ? defaultLocalVoice.name : "",
+          defaultVoiceLang,
+          defaultVoicePrimaryLang: primaryLang(defaultVoiceLang),
+          intlPrimaryLang: intlPrimary,
+          voiceLangMatchesIntl:
+            !!defaultVoiceLang &&
+            primaryLang(defaultVoiceLang) === intlPrimary,
+          languages: [...new Set(voices.map((v) => v.lang))],
+        };
+      }
+
+      function collectLocale() {
+        const intl = collectIntlSurfaces();
         return {
           navigator: {
             language: navigator.language,
@@ -71,26 +173,47 @@
           document: {
             documentElementLang: document.documentElement.lang || null,
           },
-          intl: {
-            dateTimeFormat: {
-              locale: dateOpts.locale,
-              calendar: dateOpts.calendar,
-              numberingSystem: dateOpts.numberingSystem,
-              timeZone: dateOpts.timeZone,
-            },
-            numberFormat: {
-              locale: numberOpts.locale,
-              numberingSystem: numberOpts.numberingSystem,
-            },
-            collator: {
-              locale: collatorOpts.locale,
-            },
-          },
+          intl,
           timezone: {
-            resolved: dateOpts.timeZone,
+            resolved: intl.dateTimeFormat.timeZone,
             offsetMinutes: new Date().getTimezoneOffset(),
           },
+          speech: collectSpeechVoices(),
         };
+      }
+
+      function waitForSpeechVoices(timeoutMs = 3000) {
+        return new Promise((resolve) => {
+          if (!("speechSynthesis" in window)) {
+            resolve(collectLocale());
+            return;
+          }
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            const data = speechSynthesis.getVoices() || [];
+            const hasLocal = data.some((v) => v.localService);
+            if (!data.length || !hasLocal) {
+              return;
+            }
+            settled = true;
+            clearTimeout(timer);
+            resolve(collectLocale());
+          };
+          const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            resolve(collectLocale());
+          }, timeoutMs);
+          finish();
+          if (speechSynthesis.addEventListener) {
+            speechSynthesis.addEventListener("voiceschanged", finish, {
+              once: true,
+            });
+          } else {
+            speechSynthesis.onvoiceschanged = finish;
+          }
+        });
       }
 
       function render(data) {
@@ -111,8 +234,9 @@
       }
 
       window.__intentBaseCollect = () => collectLocale();
+      window.__intentBaseCollectAsync = () => waitForSpeechVoices();
 
-      render(collectLocale());
+      waitForSpeechVoices().then(render);
     </script>
   </body>
 </html>

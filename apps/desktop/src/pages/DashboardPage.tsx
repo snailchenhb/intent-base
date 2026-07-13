@@ -88,7 +88,11 @@ export function DashboardPage({ navigate }: Props) {
     const failed = reports.filter((r) => r.status === "failed").length;
     const partial = reports.filter((r) => r.status === "partial").length;
     const success = reports.filter((r) => r.status === "success").length;
-    return { total: reports.length, failed, partial, success };
+    const external = reports.filter(
+      (r) => r.preset === "p1-external" || r.preset === "p0-external",
+    );
+    const externalTzOk = external.filter((r) => r.timezoneAligned === true).length;
+    return { total: reports.length, failed, partial, success, external, externalTzOk };
   }, [reports]);
 
   return (
@@ -119,6 +123,13 @@ export function DashboardPage({ navigate }: Props) {
           <span className="muted">
             成功 {reportStats.success} · 部分 {reportStats.partial} · 失败{" "}
             {reportStats.failed}
+          </span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-card__label">外部回归</span>
+          <span className="stat-card__value">{reportStats.external.length}</span>
+          <span className="muted">
+            时区对齐 {reportStats.externalTzOk}/{reportStats.external.length || "—"}
           </span>
         </div>
       </div>

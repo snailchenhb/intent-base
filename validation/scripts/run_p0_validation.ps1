@@ -104,6 +104,28 @@ if (-not $SkipRegression) {
   Write-Host "== [3.5/4] fingerprint regression gate SKIPPED ==" -ForegroundColor Yellow
 }
 
+Write-Host "== [3.7/4] PR7 probe suites ==" -ForegroundColor Cyan
+$Pr7Dir = Join-Path $Output "pr7-probes"
+New-Item -ItemType Directory -Force -Path $Pr7Dir | Out-Null
+Invoke-Pnpm @("--filter", "@intent-base/validation", "run", "verify-fingerprintjs-local", "--",
+  "--profile", $ProfileId, "--service-url", $ServiceUrl, "--output", (Join-Path $Pr7Dir "fingerprintjs-local"))
+Invoke-Pnpm @("--filter", "@intent-base/validation", "run", "verify-creepjs-stable", "--",
+  "--profile", $ProfileId, "--service-url", $ServiceUrl, "--output", (Join-Path $Pr7Dir "creepjs-stable"))
+Invoke-Pnpm @("--filter", "@intent-base/validation", "run", "verify-botty-basic", "--",
+  "--profile", $ProfileId, "--service-url", $ServiceUrl, "--skip-perf", "--output", (Join-Path $Pr7Dir "botty-basic"))
+Invoke-Pnpm @("--filter", "@intent-base/validation", "run", "verify-webgl", "--",
+  "--profile", $ProfileId, "--service-url", $ServiceUrl, "--output", (Join-Path $Pr7Dir "webgl-deep"))
+
+Write-Host "== [3.6/4] geo/timezone gate (F-013) ==" -ForegroundColor Cyan
+$GeoDir = Join-Path $Output "geo-timezone"
+New-Item -ItemType Directory -Force -Path $GeoDir | Out-Null
+$env:INTENT_BASE_SERVICE_URL = $ServiceUrl
+& $Pnpm @("--filter", "@intent-base/validation", "run", "verify-geo-timezone", "--",
+  "--profile", $ProfileId, "--output", $GeoDir)
+if ($LASTEXITCODE -ne 0) {
+  Write-Host "  geo/timezone gate failed (expected without geo-matched proxy)" -ForegroundColor Yellow
+}
+
 if (-not $SkipExternal) {
   Write-Host "== [4/4] external detection sites ==" -ForegroundColor Cyan
   New-Item -ItemType Directory -Force -Path $ExternalDir | Out-Null

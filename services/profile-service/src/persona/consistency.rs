@@ -9,6 +9,8 @@ use crate::persona::distributions::LANG_PROFILES;
 
 pub const MISSING_PROXY_GEO: &str = "MISSING_PROXY_GEO";
 pub const TIMEZONE_PROXY_COUNTRY_MISMATCH: &str = "TIMEZONE_PROXY_COUNTRY_MISMATCH";
+/// Alias — code historically named `*_COUNTRY_*` but compares timezones.
+pub const TIMEZONE_PROXY_MISMATCH: &str = TIMEZONE_PROXY_COUNTRY_MISMATCH;
 pub const LANGUAGE_PROXY_COUNTRY_MISMATCH: &str = "LANGUAGE_PROXY_COUNTRY_MISMATCH";
 pub const CHROMIUM_VERSION_MISMATCH: &str = "CHROMIUM_VERSION_MISMATCH";
 
@@ -77,6 +79,36 @@ pub fn check_proxy_geo_consistency(
     }
 
     warnings
+}
+
+/// Proxy exit timezone from the latest check, when present.
+pub fn suggested_timezone_from_geo(geo: Option<&ProxyGeo>) -> Option<String> {
+    geo.and_then(|g| g.timezone.clone())
+        .filter(|tz| !tz.trim().is_empty())
+}
+
+/// True when warnings include persona timezone ≠ proxy timezone.
+pub fn has_timezone_proxy_mismatch(warnings: &[ConsistencyWarning]) -> bool {
+    warnings
+        .iter()
+        .any(|w| w.code == TIMEZONE_PROXY_MISMATCH)
+}
+
+/// Same check for API DTO warnings on launch responses.
+pub fn persona_warnings_have_timezone_mismatch(
+    warnings: &[intent_base_types::PersonaConsistencyWarning],
+) -> bool {
+    warnings
+        .iter()
+        .any(|w| w.code == TIMEZONE_PROXY_MISMATCH)
+}
+
+/// Whether persona timezone matches proxy geo timezone (missing geo → false).
+pub fn timezone_aligned(persona: &PersonaV1, geo: Option<&ProxyGeo>) -> bool {
+    match suggested_timezone_from_geo(geo) {
+        Some(tz) => persona.timezone_id == tz,
+        None => false,
+    }
 }
 
 /// Warn when persona UA major differs from the installed Chromium manifest.
@@ -163,5 +195,25 @@ mod tests {
         let warnings =
             check_proxy_geo_consistency(&persona, Some(&geo(Some("DE"), Some("Europe/Berlin"))));
         assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+    }
+
+    #[test]
+    fn suggested_timezone_from_geo_returns_exit_tz() {
+        assert_eq!(
+            suggested_timezone_from_geo(Some(&geo(Some("GB"), Some("Europe/London")))),
+            Some("Europe/London".to_string())
+        );
+    }
+
+    #[test]
+    fn timezone_aligned_when_persona_matches_proxy() {
+        let hints = PersonaHints {
+            proxy_geo: Some(geo(Some("DE"), Some("Europe/Berlin"))),
+        };
+        let persona = PersonaGenerator::generate("seed-c", &hints).unwrap();
+        assert!(timezone_aligned(
+            &persona,
+            Some(&geo(Some("DE"), Some("Europe/Berlin")))
+        ));
     }
 }

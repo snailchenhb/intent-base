@@ -53,3 +53,77 @@ function Clear-ProfileUserDataLocks {
         Remove-Item (Join-Path $UserDataRoot "Default\$name") -Force -ErrorAction SilentlyContinue
     }
 }
+
+function New-IntentBaseEphemeralProfile {
+    param(
+        [string]$ServiceUrl,
+        [string]$Seed = "ci-regression-a",
+        [string]$Name = "ci-verify"
+    )
+    $body = @{ name = $Name; seed = $Seed } | ConvertTo-Json
+    $res = Invoke-RestMethod -Method POST -Uri "$ServiceUrl/api/v1/profiles" `
+        -ContentType "application/json" -Body $body
+    if (-not $res.id) { throw "create profile failed for seed $Seed" }
+    return $res.id
+}
+
+function Remove-IntentBaseEphemeralProfile {
+    param(
+        [string]$ServiceUrl,
+        [string]$ProfileId
+    )
+    try {
+        Invoke-RestMethod -Method POST -Uri "$ServiceUrl/api/v1/profiles/$ProfileId/stop" -ErrorAction SilentlyContinue | Out-Null
+        Invoke-RestMethod -Method DELETE -Uri "$ServiceUrl/api/v1/profiles/$ProfileId" -ErrorAction SilentlyContinue | Out-Null
+    } catch {}
+}
+
+function Invoke-IntentBaseMjsVerify {
+    param(
+        [Parameter(Mandatory)][string]$ScriptName,
+        [Parameter(Mandatory)][string]$ArtifactsSubdir,
+        [string]$ProfileSeed = "ci-regression-a",
+        [string]$ProfileName = "ci-verify",
+        [string[]]$ExtraArgs = @(),
+        [switch]$AllowFail
+    )
+    $RepoRoot = Get-IntentBaseRepoRoot
+    $ScriptPath = Join-Path $RepoRoot "validation\scripts\$ScriptName"
+    if (-not (Test-Path -LiteralPath $ScriptPath)) {
+        Write-Host "  skip $ScriptName (not found)" -ForegroundColor Yellow
+        return
+    }
+    $ServiceUrl = Get-IntentBaseServiceUrl
+    $runId = if ($env:GITHUB_RUN_ID) { $env:GITHUB_RUN_ID } else { "local" }
+    $OutDir = Join-Path $RepoRoot "validation\artifacts\$ArtifactsSubdir\ci-$runId"
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+    $profileId = New-IntentBaseEphemeralProfile -ServiceUrl $ServiceUrl -Seed $ProfileSeed -Name $ProfileName
+    try {
+        Write-Host "Running $ScriptName -> $OutDir" -ForegroundColor Cyan
+        $node = (Get-Command node -ErrorAction Stop).Source
+        $prevProfile = $env:INTENT_BASE_PROFILE_ID
+        $prevService = $env:INTENT_BASE_SERVICE_URL
+        $env:INTENT_BASE_PROFILE_ID = $profileId
+        $env:INTENT_BASE_SERVICE_URL = $ServiceUrl
+        try {
+            & $node $ScriptPath --profile $profileId --output $OutDir @ExtraArgs
+        } finally {
+            if ($null -eq $prevProfile) { Remove-Item Env:INTENT_BASE_PROFILE_ID -ErrorAction SilentlyContinue }
+            else { $env:INTENT_BASE_PROFILE_ID = $prevProfile }
+            if ($null -eq $prevService) { Remove-Item Env:INTENT_BASE_SERVICE_URL -ErrorAction SilentlyContinue }
+            else { $env:INTENT_BASE_SERVICE_URL = $prevService }
+        }
+        if ($LASTEXITCODE -ne 0) {
+            if ($AllowFail) {
+                Write-Host "  $ScriptName failed (allowed) exit=$LASTEXITCODE" -ForegroundColor Yellow
+            } else {
+                throw "$ScriptName failed with exit code $LASTEXITCODE"
+            }
+        } else {
+            Write-Host "  $ScriptName passed" -ForegroundColor Green
+        }
+    } finally {
+        Remove-IntentBaseEphemeralProfile -ServiceUrl $ServiceUrl -ProfileId $profileId
+    }
+}

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>intent-base · WebGL deep probe (F-014)</title>
+    <title>intent-base · WebGL deep probe (F-014 PR1)</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -24,12 +24,12 @@
         margin: 0 0 20px;
         color: #8a93a6;
         font-size: 12px;
-        max-width: 920px;
+        max-width: 960px;
       }
       table {
         border-collapse: collapse;
         width: 100%;
-        max-width: 920px;
+        max-width: 960px;
         font-size: 13px;
         margin-bottom: 20px;
       }
@@ -52,15 +52,98 @@
     </style>
   </head>
   <body>
-    <h1>intent-base · WebGL deep probe (F-014)</h1>
+    <h1>intent-base · WebGL deep probe (F-014 PR1)</h1>
     <p class="note">
-      Collects WebGL1/WebGL2 unmasked GPU strings, MAX_* limits, and extension
-      counts across main thread and a dedicated worker. Compare against
-      persona.json via verify_webgl.mjs.
+      WebGL1/2 unmasked GPU, MAX_* limits, extension whitelist, shader precision,
+      render scene hash, and worker OffscreenCanvas — validated by verify_webgl.mjs.
     </p>
     <table id="out"><tbody></tbody></table>
 
     <script>
+      async function sha256Hex(text) {
+        const data = new TextEncoder().encode(text);
+        const digest = await crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      function collectShaderPrecision(gl) {
+        const out = {};
+        const pairs = [
+          ["vertexHighFloat", gl.VERTEX_SHADER, gl.HIGH_FLOAT],
+          ["fragmentHighFloat", gl.FRAGMENT_SHADER, gl.HIGH_FLOAT],
+          ["vertexMediumFloat", gl.VERTEX_SHADER, gl.MEDIUM_FLOAT],
+          ["fragmentMediumFloat", gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT],
+        ];
+        for (const [key, shader, precision] of pairs) {
+          try {
+            const fmt = gl.getShaderPrecisionFormat(shader, precision);
+            out[key] = fmt
+              ? { rangeMin: fmt.rangeMin, rangeMax: fmt.rangeMax, precision: fmt.precision }
+              : null;
+          } catch (e) {
+            out[key] = { error: String(e) };
+          }
+        }
+        return out;
+      }
+
+      function collectParameters(gl) {
+        const lineRange = gl.getParameter(gl.ALIASED_LINE_WIDTH_RANGE);
+        return {
+          maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+          maxRenderbufferSize: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+          maxViewportDims: gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+          maxVertexAttribs: gl.getParameter(gl.MAX_VERTEX_ATTRIBS),
+          maxVaryingVectors: gl.getParameter(gl.MAX_VARYING_VECTORS),
+          maxDrawBuffers: gl.getParameter(gl.MAX_DRAW_BUFFERS),
+          maxColorAttachments: gl.getParameter(gl.MAX_COLOR_ATTACHMENTS),
+          aliasedLineWidthRange: lineRange
+            ? [lineRange[0], lineRange[1]]
+            : null,
+        };
+      }
+
+      async function renderSceneHash(gl) {
+        if (!gl) return null;
+        try {
+          gl.viewport(0, 0, 64, 64);
+          gl.clearColor(0.2, 0.4, 0.6, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          const vs = gl.createShader(gl.VERTEX_SHADER);
+          gl.shaderSource(
+            vs,
+            "attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }",
+          );
+          gl.compileShader(vs);
+          const fs = gl.createShader(gl.FRAGMENT_SHADER);
+          gl.shaderSource(fs, "void main(){ gl_FragColor = vec4(1.,0.2,0.3,1.); }");
+          gl.compileShader(fs);
+          const prog = gl.createProgram();
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          gl.useProgram(prog);
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(
+            gl.ARRAY_BUFFER,
+            new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.0, 0.5]),
+            gl.STATIC_DRAW,
+          );
+          const loc = gl.getAttribLocation(prog, "p");
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          const pixels = new Uint8Array(64 * 64 * 4);
+          gl.readPixels(0, 0, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+          return await sha256Hex(Array.from(pixels).join(","));
+        } catch (e) {
+          return { error: String(e) };
+        }
+      }
+
       function collectWebGL(gl, label) {
         if (!gl) {
           return { label, error: "no webgl context" };
@@ -78,13 +161,11 @@
             unmaskedRenderer: ext
               ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
               : null,
-            maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
-            maxRenderbufferSize: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
-            maxViewportDims: gl.getParameter(gl.MAX_VIEWPORT_DIMS),
-            maxVertexAttribs: gl.getParameter(gl.MAX_VERTEX_ATTRIBS),
-            maxVaryingVectors: gl.getParameter(gl.MAX_VARYING_VECTORS),
+            ...collectParameters(gl),
             extensionCount: extensions.length,
-            extensionsSample: extensions.slice(0, 8),
+            extensionsFull: extensions,
+            extensionsHash: extensions.join("|"),
+            shaderPrecision: collectShaderPrecision(gl),
           };
         } catch (e) {
           return { label, error: String(e) };
@@ -107,6 +188,51 @@
 
       async function collectWorkerWebGL() {
         const workerSrc = `
+          async function sha256Hex(text) {
+            const data = new TextEncoder().encode(text);
+            const digest = await crypto.subtle.digest("SHA-256", data);
+            return Array.from(new Uint8Array(digest))
+              .map((b) => b.toString(16).padStart(2, "0"))
+              .join("");
+          }
+          async function renderSceneHash(gl) {
+            if (!gl) return null;
+            try {
+              gl.viewport(0, 0, 64, 64);
+              gl.clearColor(0.2, 0.4, 0.6, 1.0);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+              const vs = gl.createShader(gl.VERTEX_SHADER);
+              gl.shaderSource(
+                vs,
+                "attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }",
+              );
+              gl.compileShader(vs);
+              const fs = gl.createShader(gl.FRAGMENT_SHADER);
+              gl.shaderSource(fs, "void main(){ gl_FragColor = vec4(1.,0.2,0.3,1.); }");
+              gl.compileShader(fs);
+              const prog = gl.createProgram();
+              gl.attachShader(prog, vs);
+              gl.attachShader(prog, fs);
+              gl.linkProgram(prog);
+              gl.useProgram(prog);
+              const buf = gl.createBuffer();
+              gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+              gl.bufferData(
+                gl.ARRAY_BUFFER,
+                new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.0, 0.5]),
+                gl.STATIC_DRAW,
+              );
+              const loc = gl.getAttribLocation(prog, "p");
+              gl.enableVertexAttribArray(loc);
+              gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+              gl.drawArrays(gl.TRIANGLES, 0, 3);
+              const pixels = new Uint8Array(64 * 64 * 4);
+              gl.readPixels(0, 0, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+              return await sha256Hex(Array.from(pixels).join(","));
+            } catch (e) {
+              return { error: String(e) };
+            }
+          }
           function collectWebGL(gl, label) {
             if (!gl) return { label, error: "no webgl context" };
             try {
@@ -116,21 +242,28 @@
                 unmaskedVendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : null,
                 unmaskedRenderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
                 maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+                extensionCount: (gl.getSupportedExtensions() || []).length,
               };
             } catch (e) {
               return { label, error: String(e) };
             }
           }
-          let webgl1 = { label: "worker-webgl1", error: "OffscreenCanvas unavailable" };
-          let webgl2 = { label: "worker-webgl2", error: "OffscreenCanvas unavailable" };
-          try {
-            const off = new OffscreenCanvas(64, 64);
-            webgl1 = collectWebGL(off.getContext("webgl") || off.getContext("experimental-webgl"), "worker-webgl1");
-            webgl2 = collectWebGL(off.getContext("webgl2"), "worker-webgl2");
-          } catch (e) {
-            webgl1 = { label: "worker-webgl1", error: String(e) };
-          }
-          self.postMessage({ webgl1, webgl2 });
+          (async () => {
+            let webgl1 = { label: "worker-webgl1", error: "OffscreenCanvas unavailable" };
+            let webgl2 = { label: "worker-webgl2", error: "OffscreenCanvas unavailable" };
+            let renderHash = null;
+            try {
+              const off = new OffscreenCanvas(64, 64);
+              const gl1 = off.getContext("webgl") || off.getContext("experimental-webgl");
+              webgl1 = collectWebGL(gl1, "worker-webgl1");
+              const gl2 = off.getContext("webgl2");
+              webgl2 = collectWebGL(gl2, "worker-webgl2");
+              renderHash = await renderSceneHash(gl1 || gl2);
+            } catch (e) {
+              webgl1 = { label: "worker-webgl1", error: String(e) };
+            }
+            self.postMessage({ webgl1, webgl2, renderSceneHash: renderHash });
+          })();
         `;
         const blob = new Blob([workerSrc], { type: "text/javascript" });
         const w = new Worker(URL.createObjectURL(blob));
@@ -146,12 +279,34 @@
           setTimeout(() => {
             w.terminate();
             reject(new Error("worker webgl timeout"));
-          }, 8000);
+          }, 12000);
         });
       }
 
       function isUnavailable(scope) {
         return scope?.error === "no webgl context";
+      }
+
+      function scanWebGLLies(gl) {
+        if (!gl) {
+          return {
+            getParameterNative: false,
+            parameterConsistent: false,
+          };
+        }
+        const proto = WebGLRenderingContext.prototype;
+        const getParameterNative = String(proto.getParameter).includes("[native code]");
+        const extInfo = gl.getExtension("WEBGL_debug_renderer_info");
+        let v1 = null;
+        let v2 = null;
+        if (extInfo) {
+          v1 = gl.getParameter(extInfo.UNMASKED_VENDOR_WEBGL);
+          v2 = gl.getParameter(extInfo.UNMASKED_VENDOR_WEBGL);
+        }
+        return {
+          getParameterNative,
+          parameterConsistent: extInfo ? v1 === v2 : true,
+        };
       }
 
       function sameUnmasked(a, b) {
@@ -167,8 +322,19 @@
 
       window.__intentBaseCollect = async () => {
         const canvas = document.createElement("canvas");
-        const mainWebgl1 = collectWebGL(createContext(canvas, "webgl1"), "main-webgl1");
-        const mainWebgl2 = collectWebGL(createContext(canvas, "webgl2"), "main-webgl2");
+        const gl1 = createContext(canvas, "webgl1");
+        const gl2 = createContext(canvas, "webgl2");
+        const mainWebgl1 = collectWebGL(gl1, "main-webgl1");
+        const mainWebgl2 = collectWebGL(gl2, "main-webgl2");
+        mainWebgl1.renderSceneHash = await renderSceneHash(gl1);
+        mainWebgl2.renderSceneHash = gl2 ? await renderSceneHash(gl2) : null;
+
+        const parametersFingerprint = await sha256Hex(
+          JSON.stringify({
+            main: collectParameters(gl1),
+            webgl2: gl2 ? collectParameters(gl2) : null,
+          }),
+        );
 
         let worker = null;
         let workerError = null;
@@ -192,6 +358,17 @@
             (!worker ||
               ((isUnavailable(worker.webgl1) || !worker.webgl1?.error) &&
                 (isUnavailable(worker.webgl2) || !worker.webgl2?.error))),
+          hasExtensionsFull: Array.isArray(mainWebgl1.extensionsFull),
+          hasShaderPrecision: Boolean(mainWebgl1.shaderPrecision?.vertexHighFloat),
+          hasRenderSceneHash:
+            typeof mainWebgl1.renderSceneHash === "string" &&
+            mainWebgl1.renderSceneHash.length === 64,
+          mainWorkerRenderHashMatch:
+            worker && typeof mainWebgl1.renderSceneHash === "string"
+              ? mainWebgl1.renderSceneHash === worker.renderSceneHash
+              : null,
+          parametersFingerprint,
+          ...scanWebGLLies(gl1),
         };
 
         const result = {

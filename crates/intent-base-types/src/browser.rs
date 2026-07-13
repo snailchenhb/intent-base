@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::runtime::ProfileStatus;
+use crate::PersonaConsistencyWarning;
+use crate::PersonaSummary;
 
 /// Request body for `POST /api/v1/profiles/:profile_id/launch`.
 ///
@@ -19,6 +21,15 @@ pub struct LaunchProfileRequest {
     /// check is skipped. The UI and SDK never set this; skips are logged.
     #[serde(default)]
     pub skip_proxy_check: Option<bool>,
+
+    /// When `true`, abort launch if persona timezone ≠ proxy exit timezone.
+    #[serde(default)]
+    pub block_on_geo_mismatch: Option<bool>,
+
+    /// User acknowledged geo warnings (Desktop modal). Allows launch when
+    /// `block_on_geo_mismatch` is set but the operator chose to proceed.
+    #[serde(default)]
+    pub acknowledge_geo_warnings: Option<bool>,
 }
 
 /// Response body for a successful launch.
@@ -32,6 +43,10 @@ pub struct LaunchProfileResponse {
     pub devtools_port: u16,
     pub user_data_path: String,
     pub browser_log_path: String,
+    #[serde(default)]
+    pub warnings: Vec<PersonaConsistencyWarning>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub persona_summary: Option<PersonaSummary>,
 }
 
 /// Response body for `POST /api/v1/profiles/:profile_id/stop`.

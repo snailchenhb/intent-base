@@ -1,10 +1,16 @@
 //! Backward-compatible reads for `persona.json` files written before newer v1
 //! fields (e.g. `fontsSeed`, `webglVendor`, `webglRenderer`) were added.
 
-use intent_base_types::PersonaV1;
+use intent_base_types::{PersonaV1, UserAgentBrandVersion};
 
+use crate::chromium_version::chrome_major_from_ua;
+use crate::persona::distributions::{
+    DEFAULT_TASKBAR_RESERVED_HEIGHT, SCREEN_PROFILES,
+};
 use crate::persona::generator::derive_channel_seed;
-use crate::persona::webgl::derive_webgl_identity;
+use crate::persona::canvas::default_canvas_dither_preset;
+use crate::persona::fonts::font_profile_for_platform_version;
+use crate::persona::webgl::{derive_webgl_identity, resolve_webgl_params_profile};
 
 const MIN_NOISE_SEED_LEN: usize = 16;
 
@@ -72,10 +78,57 @@ fn inject_missing_fields(value: &mut serde_json::Value) -> Result<(), String> {
         }
     }
 
+    if !field_non_empty(obj, "webglParamsProfile") {
+        let renderer = obj
+            .get("webglRenderer")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| derive_webgl_identity(&seed, &platform).1);
+        obj.insert(
+            "webglParamsProfile".to_string(),
+            serde_json::Value::String(resolve_webgl_params_profile(&renderer).to_string()),
+        );
+    }
+
+    if !field_non_empty(obj, "canvasDitherPreset") {
+        obj.insert(
+            "canvasDitherPreset".to_string(),
+            serde_json::Value::String(default_canvas_dither_preset().to_string()),
+        );
+    }
+
+    let platform_version = obj
+        .get("uaMetadata")
+        .and_then(|m| m.get("platformVersion"))
+        .and_then(|p| p.as_str())
+        .unwrap_or("10.0.0")
+        .to_string();
+    if !field_non_empty(obj, "fontProfileId") {
+        obj.insert(
+            "fontProfileId".to_string(),
+            serde_json::Value::String(
+                font_profile_for_platform_version(&platform_version).to_string(),
+            ),
+        );
+    }
+
+    if let Some(screen) = obj.get_mut("screen").and_then(|v| v.as_object_mut()) {
+        if !screen.contains_key("taskbarReservedHeight") {
+            let width = screen.get("width").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+            let height = screen.get("height").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+            screen.insert(
+                "taskbarReservedHeight".to_string(),
+                serde_json::Value::from(taskbar_height_for_screen(width, height)),
+            );
+        }
+    }
+
     Ok(())
 }
 
 fn normalize_legacy_fields(persona: &mut PersonaV1) {
+    ensure_google_chrome_full_version(persona);
     if persona.ua_metadata.ua_full_version.as_deref().unwrap_or("").is_empty() {
         persona.ua_metadata.ua_full_version = persona
             .ua_metadata
@@ -94,8 +147,63 @@ fn normalize_legacy_fields(persona: &mut PersonaV1) {
             persona.webgl_vendor = vendor;
         }
         if persona.webgl_renderer.trim().is_empty() {
-            persona.webgl_renderer = renderer;
+            persona.webgl_renderer = renderer.clone();
         }
+    }
+    if persona.webgl_params_profile.is_none() {
+        persona.webgl_params_profile = Some(
+            resolve_webgl_params_profile(&persona.webgl_renderer).to_string(),
+        );
+    }
+    if persona.canvas_dither_preset.is_none() {
+        persona.canvas_dither_preset =
+            Some(default_canvas_dither_preset().to_string());
+    }
+    if persona.font_profile_id.is_none() {
+        persona.font_profile_id = Some(
+            font_profile_for_platform_version(&persona.ua_metadata.platform_version).to_string(),
+        );
+    }
+    if persona.screen.taskbar_reserved_height == 0 {
+        persona.screen.taskbar_reserved_height = taskbar_height_for_screen(
+            persona.screen.width,
+            persona.screen.height,
+        );
+    }
+}
+
+fn taskbar_height_for_screen(width: u32, height: u32) -> u32 {
+    SCREEN_PROFILES
+        .iter()
+        .find(|profile| profile.width == width && profile.height == height)
+        .map(|profile| profile.taskbar_reserved_height)
+        .unwrap_or(DEFAULT_TASKBAR_RESERVED_HEIGHT)
+}
+
+/// F-011 / legacy: older persona files only listed Chromium in fullVersionList.
+fn ensure_google_chrome_full_version(persona: &mut PersonaV1) {
+    let has_chrome = persona
+        .ua_metadata
+        .full_version_list
+        .iter()
+        .any(|b| b.brand == "Google Chrome");
+    if has_chrome {
+        return;
+    }
+    let chrome_full = persona
+        .ua_metadata
+        .full_version_list
+        .iter()
+        .find(|b| b.brand == "Chromium")
+        .map(|b| b.version.clone())
+        .or_else(|| {
+            chrome_major_from_ua(&persona.ua).map(|major| format!("{major}.0.0.0"))
+        });
+    if let Some(version) = chrome_full {
+        persona.ua_metadata.full_version_list.push(UserAgentBrandVersion {
+            brand: "Google Chrome".to_string(),
+            version,
+        });
     }
 }
 
@@ -152,6 +260,13 @@ mod tests {
         assert!(persona.fonts_seed.len() >= MIN_NOISE_SEED_LEN);
         assert!(!persona.webgl_vendor.is_empty());
         assert!(persona.webgl_renderer.starts_with("ANGLE ("));
+        assert!(
+            persona
+                .ua_metadata
+                .full_version_list
+                .iter()
+                .any(|b| b.brand == "Google Chrome")
+        );
         assert!(validate_persona(&persona).is_ok());
     }
 

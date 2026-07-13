@@ -15,9 +15,13 @@ const VALID_SUITES: Suite[] = [
   "worker-webgl",
   "fonts",
   "hardware-deep",
+  "screen-media",
   "client-hints",
   "locale",
   "webgl-deep",
+  "fingerprintjs-local",
+  "botty-basic",
+  "creepjs-stable",
   "p1-local",
   "all",
 ];
@@ -174,7 +178,7 @@ Options:
   --service-url <url>          Profile Service base URL (env INTENT_BASE_SERVICE_URL)
   --output <dir>               output dir (default reports/<profile>/<timestamp>)
   --suite <name>               basic | canvas-audio-webrtc | canvas-tampering |
-                               worker-webgl | fonts | hardware-deep |
+                               worker-webgl | fonts | hardware-deep | screen-media |
                                client-hints | locale | webgl-deep | p1-local | all
   --url <url>                  extra external detection URL (repeatable)
   --preset <name>              external-site preset: p0-external | p1-external (repeatable)

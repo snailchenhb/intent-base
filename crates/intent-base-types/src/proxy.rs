@@ -180,7 +180,7 @@ impl ProxyErrorCode {
 
 /// Basic geo information about the proxy exit node. Stage 3 leaves this empty by
 /// default; a later geoip backend can populate it.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProxyGeo {
     pub country: Option<String>,

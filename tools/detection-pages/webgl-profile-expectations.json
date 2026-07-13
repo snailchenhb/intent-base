@@ -1,0 +1,42 @@
+{
+  "win-d3d11-discrete": {
+    "maxTextureSize": 16384,
+    "maxVaryingVectors": 30,
+    "extensionCountMin": 24,
+    "extensionCountMax": 26,
+    "requiredExtensions": [
+      "WEBGL_debug_renderer_info",
+      "EXT_texture_filter_anisotropic",
+      "OES_standard_derivatives"
+    ],
+    "forbiddenExtensions": [],
+    "shaderPrecisionVertexHighFloat": 23,
+    "aliasedLineWidthRange": [1, 1]
+  },
+  "win-d3d11-integrated": {
+    "maxTextureSize": 8192,
+    "maxVaryingVectors": 15,
+    "extensionCountMin": 22,
+    "extensionCountMax": 24,
+    "requiredExtensions": [
+      "WEBGL_debug_renderer_info",
+      "OES_standard_derivatives"
+    ],
+    "forbiddenExtensions": ["EXT_texture_filter_anisotropic"],
+    "shaderPrecisionVertexHighFloat": 23,
+    "aliasedLineWidthRange": [1, 1]
+  },
+  "mac-metal": {
+    "maxTextureSize": 16384,
+    "maxVaryingVectors": 31,
+    "extensionCountMin": 23,
+    "extensionCountMax": 25,
+    "requiredExtensions": [
+      "WEBGL_debug_renderer_info",
+      "EXT_texture_filter_anisotropic"
+    ],
+    "forbiddenExtensions": [],
+    "shaderPrecisionVertexHighFloat": 23,
+    "aliasedLineWidthRange": [1, 1]
+  }
+}

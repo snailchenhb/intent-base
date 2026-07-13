@@ -98,6 +98,32 @@ pub fn derive_webgl_identity(seed: &str, platform: &str) -> (String, String) {
     (gpu.vendor.to_string(), gpu.renderer.to_string())
 }
 
+/// Maps a derived renderer string to the deep-check GPU profile id (mirrors C++).
+pub fn resolve_webgl_params_profile(renderer: &str) -> &'static str {
+    if renderer.contains("Metal Renderer: Apple")
+        || (renderer.contains("Apple") && renderer.contains("Metal"))
+    {
+        return "mac-metal";
+    }
+    if renderer.contains("Intel") {
+        return "win-d3d11-integrated";
+    }
+    "win-d3d11-discrete"
+}
+
+pub fn validate_webgl_params_profile(
+    profile: &str,
+    renderer: &str,
+) -> Result<(), String> {
+    let expected = resolve_webgl_params_profile(renderer);
+    if profile != expected {
+        return Err(format!(
+            "webglParamsProfile {profile:?} does not match renderer (expected {expected:?})"
+        ));
+    }
+    Ok(())
+}
+
 /// F-014: vendor IHV must match renderer ANGLE prefix; backend must match platform.
 pub fn validate_webgl_chain(
     vendor: &str,
@@ -208,5 +234,21 @@ mod tests {
             "Windows"
         )
         .is_err());
+    }
+
+    #[test]
+    fn resolve_profile_discrete_and_integrated() {
+        assert_eq!(
+            resolve_webgl_params_profile(
+                "ANGLE (AMD, AMD Radeon RX 580 Series Direct3D11 vs_5_0 ps_5_0, D3D11)"
+            ),
+            "win-d3d11-discrete"
+        );
+        assert_eq!(
+            resolve_webgl_params_profile(
+                "ANGLE (Intel, Intel(R) UHD Graphics 630 Direct3D11 vs_5_0 ps_5_0, D3D11)"
+            ),
+            "win-d3d11-integrated"
+        );
     }
 }

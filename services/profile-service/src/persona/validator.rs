@@ -6,7 +6,7 @@ use intent_base_types::PersonaV1;
 
 use crate::chromium_version::{chrome_major_from_ua, load_chromium_version, ChromiumVersion};
 use crate::error::ServiceError;
-use crate::persona::distributions::{CPU_VALUES, MEMORY_VALUES};
+use crate::persona::distributions::{CPU_VALUES, DEFAULT_TASKBAR_RESERVED_HEIGHT, MEMORY_VALUES};
 use crate::persona::generator::major_from_brand_version;
 use crate::persona::migrate::parse_persona_json;
 use crate::persona::schema::PERSONA_SCHEMA_VERSION;
@@ -14,6 +14,8 @@ use crate::persona::schema::PERSONA_SCHEMA_VERSION;
 const MIN_NOISE_SEED_LEN: usize = 16;
 const MIN_SCREEN_WIDTH: u32 = 800;
 const MIN_SCREEN_HEIGHT: u32 = 600;
+const MIN_TASKBAR_RESERVED_HEIGHT: u32 = 24;
+const MAX_TASKBAR_RESERVED_HEIGHT: u32 = 80;
 
 /// Validate persona completeness and field ranges. Mirrors the JSON Schema so a
 /// persona that fails here would also fail external validation.
@@ -51,6 +53,21 @@ pub fn validate_persona(persona: &PersonaV1) -> Result<(), ServiceError> {
     if persona.screen.device_scale_factor < 1.0 {
         return fail("screen.deviceScaleFactor must be >= 1");
     }
+    let taskbar_height = effective_taskbar_height(&persona.screen);
+    if taskbar_height < MIN_TASKBAR_RESERVED_HEIGHT
+        || taskbar_height > MAX_TASKBAR_RESERVED_HEIGHT
+    {
+        return fail(format!(
+            "screen.taskbarReservedHeight {} not in [{}, {}]",
+            taskbar_height, MIN_TASKBAR_RESERVED_HEIGHT, MAX_TASKBAR_RESERVED_HEIGHT
+        ));
+    }
+    if taskbar_height >= persona.screen.height {
+        return fail("screen.taskbarReservedHeight must be less than screen.height");
+    }
+    if persona.screen.taskbar_reserved_width >= persona.screen.width {
+        return fail("screen.taskbarReservedWidth must be less than screen.width");
+    }
     if !CPU_VALUES.contains(&persona.hardware_concurrency) {
         return fail(format!(
             "hardwareConcurrency {} not in the allowed set",
@@ -87,6 +104,23 @@ pub fn validate_persona(persona: &PersonaV1) -> Result<(), ServiceError> {
         &persona.ua_metadata.platform,
     )
     .map_err(validation_err)?;
+    if let Some(ref profile) = persona.webgl_params_profile {
+        crate::persona::webgl::validate_webgl_params_profile(profile, &persona.webgl_renderer)
+            .map_err(validation_err)?;
+    }
+    if let Some(ref preset) = persona.canvas_dither_preset {
+        crate::persona::canvas::validate_canvas_dither_preset(preset)
+            .map_err(validation_err)?;
+    }
+    if persona.ua_metadata.platform.eq_ignore_ascii_case("Windows") {
+        if let Some(ref font_profile_id) = persona.font_profile_id {
+            crate::persona::fonts::validate_font_profile_chain(
+                font_profile_id,
+                &persona.ua_metadata.platform_version,
+            )
+            .map_err(validation_err)?;
+        }
+    }
     validate_version_chain(persona)?;
     Ok(())
 }
@@ -176,6 +210,14 @@ pub fn needs_regeneration(path: &Path, expected_schema_version: i64) -> bool {
     }
 }
 
+fn effective_taskbar_height(screen: &intent_base_types::PersonaScreen) -> u32 {
+    if screen.taskbar_reserved_height > 0 {
+        screen.taskbar_reserved_height
+    } else {
+        DEFAULT_TASKBAR_RESERVED_HEIGHT
+    }
+}
+
 fn fail(message: impl Into<String>) -> Result<(), ServiceError> {
     Err(validation_err(message))
 }
@@ -193,6 +235,14 @@ mod tests {
     fn generated_persona_is_valid() {
         let persona = PersonaGenerator::generate("seed-v", &PersonaHints::default()).unwrap();
         assert!(validate_persona(&persona).is_ok());
+    }
+
+    #[test]
+    fn mismatched_font_profile_fails_validation() {
+        let mut persona = PersonaGenerator::generate("seed-v", &PersonaHints::default()).unwrap();
+        persona.font_profile_id = Some("win-11".to_string());
+        persona.ua_metadata.platform_version = "10.0.0".to_string();
+        assert!(validate_persona(&persona).is_err());
     }
 
     #[test]

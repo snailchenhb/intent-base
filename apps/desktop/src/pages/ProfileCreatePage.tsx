@@ -3,7 +3,9 @@ import {
   checkProxy,
   createProfile,
   createProfileFromTemplate,
+  getPersonaPreview,
   listTemplates,
+  regeneratePersona,
   upsertProxyConfig,
 } from "../api/client";
 import { formatError } from "../api/errors";
@@ -110,13 +112,49 @@ export function ProfileCreatePage({ onCreated, onCancel }: Props) {
         if (checkAfter) {
           try {
             const result = await checkProxy(profile.id);
-            notify({
-              kind: result.status === "success" ? "success" : "warning",
-              message:
-                result.status === "success"
-                  ? `代理检测成功 · ${result.exitIp ?? ""}`
-                  : `代理检测失败 · ${result.errorCode ?? "UNKNOWN"}`,
-            });
+            if (result.status === "success") {
+              const geoTz = result.geo?.timezone;
+              const geoLabel = geoTz
+                ? `${result.exitIp ?? ""} · ${geoTz}`
+                : (result.exitIp ?? "");
+              notify({
+                kind: "success",
+                message: `代理检测成功 · ${geoLabel}`,
+              });
+              try {
+                const preview = await getPersonaPreview(profile.id);
+                const tzWarn = preview.warnings.find(
+                  (w) => w.code === "TIMEZONE_PROXY_COUNTRY_MISMATCH",
+                );
+                if (tzWarn && preview.suggestedTimezoneId) {
+                  const align = window.confirm(
+                    `persona 时区 ${preview.persona.timezoneId} ≠ 代理 ${preview.suggestedTimezoneId}。\n\n立即对齐并重建 persona？`,
+                  );
+                  if (align) {
+                    await regeneratePersona(profile.id);
+                    notify({
+                      kind: "success",
+                      message: `persona 已对齐代理时区 · ${preview.suggestedTimezoneId}`,
+                    });
+                  } else {
+                    notify({
+                      kind: "warning",
+                      message: tzWarn.message,
+                    });
+                  }
+                }
+              } catch (previewErr) {
+                notify({
+                  kind: "warning",
+                  message: `预览时区对齐失败 · ${formatError(previewErr)}`,
+                });
+              }
+            } else {
+              notify({
+                kind: "warning",
+                message: `代理检测失败 · ${result.errorCode ?? "UNKNOWN"}`,
+              });
+            }
           } catch (err) {
             notify({ kind: "warning", message: `代理检测失败 · ${formatError(err)}` });
           }

@@ -1,6 +1,6 @@
 /**
  * F-012 Language mismatch verification (one-shot).
- * Launch profile via Profile Service REST, probe locale + Accept-Language.
+ * Launch profile via Profile Service REST, probe locale + Accept-Language + ICU + speech.
  */
 import { chromium } from "playwright";
 import { createServer } from "node:http";
@@ -18,7 +18,17 @@ const EXPECT = {
   language: "en-GB",
   acceptLanguage: "en-GB,en;q=0.9",
   intlLocale: "en-GB",
+  displayNamesEnUs: "American English",
+  dateTimeFormatSampleIncludes: "British Summer Time",
+  numberFormatSample: "21 million",
+  speechDefaultVoicePrimaryLang: "en",
 };
+
+function primaryLang(tag) {
+  const normalized = String(tag || "").replace(/_/g, "-");
+  const dash = normalized.indexOf("-");
+  return (dash === -1 ? normalized : normalized.slice(0, dash)).toLowerCase();
+}
 
 async function api(path, init) {
   const res = await fetch(`${SERVICE_URL}${path}`, init);
@@ -56,6 +66,27 @@ function check(name, actual, expected) {
   return { name, expected, actual, ok };
 }
 
+function checkIncludes(name, haystack, needle) {
+  const ok = typeof haystack === "string" && haystack.includes(needle);
+  return { name, expected: `includes ${JSON.stringify(needle)}`, actual: haystack, ok };
+}
+
+function checkIntlLocales(name, intl, expectedLocale) {
+  const constructors = [
+    "collator",
+    "dateTimeFormat",
+    "displayNames",
+    "listFormat",
+    "numberFormat",
+    "pluralRules",
+    "relativeTimeFormat",
+  ];
+  const actual = constructors.map((key) => intl?.[key]?.locale ?? null);
+  const expected = constructors.map(() => expectedLocale);
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  return { name, expected, actual, ok };
+}
+
 async function main() {
   const pagesDir = join(__dirname, "../../tools/detection-pages");
   const { server, baseUrl } = await startStaticServer(pagesDir);
@@ -75,7 +106,12 @@ async function main() {
     const page = context.pages()[0] ?? (await context.newPage());
 
     await page.goto(`${baseUrl}/locale-probe.html`, { waitUntil: "load", timeout: 60000 });
-    const locale = await page.evaluate(() => window.__intentBaseCollect());
+    const locale = await page.evaluate(async () => {
+      if (typeof window.__intentBaseCollectAsync === "function") {
+        return window.__intentBaseCollectAsync();
+      }
+      return window.__intentBaseCollect();
+    });
 
     await page.goto("https://httpbin.org/headers", {
       waitUntil: "load",
@@ -87,20 +123,42 @@ async function main() {
     });
     const acceptLanguage = headersJson?.headers?.["Accept-Language"] ?? null;
 
+    const speech = locale.speech ?? {};
+    const intlPrimary = primaryLang(locale.intl?.dateTimeFormat?.locale);
+
     const results = [
       check("navigator.languages", locale.navigator.languages, EXPECT.languages),
       check("navigator.language", locale.navigator.language, EXPECT.language),
+      checkIntlLocales("Intl.*.resolvedOptions().locale", locale.intl, EXPECT.intlLocale),
       check(
-        "Intl.DateTimeFormat.locale",
-        locale.intl.dateTimeFormat.locale,
-        EXPECT.intlLocale,
+        "Intl.DisplayNames(en-US)",
+        locale.intl?.displayNames?.sampleEnUs,
+        EXPECT.displayNamesEnUs,
+      ),
+      checkIncludes(
+        "Intl.DateTimeFormat sample",
+        locale.intl?.dateTimeFormat?.sample,
+        EXPECT.dateTimeFormatSampleIncludes,
       ),
       check(
-        "Intl.NumberFormat.locale",
-        locale.intl.numberFormat.locale,
-        EXPECT.intlLocale,
+        "Intl.NumberFormat sample",
+        locale.intl?.numberFormat?.sample,
+        EXPECT.numberFormatSample,
       ),
       check("Accept-Language (HTTP)", acceptLanguage, EXPECT.acceptLanguage),
+      check("speech.localVoiceCount > 0", speech.localVoiceCount > 0, true),
+      check("speech.defaultLocalVoiceCount", speech.defaultLocalVoiceCount, 1),
+      check(
+        "speech.defaultVoicePrimaryLang",
+        speech.defaultVoicePrimaryLang,
+        EXPECT.speechDefaultVoicePrimaryLang,
+      ),
+      check(
+        "speech.voiceLangMatchesIntl",
+        speech.voiceLangMatchesIntl,
+        true,
+      ),
+      check("speech.intlPrimaryLang", intlPrimary, EXPECT.speechDefaultVoicePrimaryLang),
     ];
 
     const report = {

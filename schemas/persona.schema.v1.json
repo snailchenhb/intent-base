@@ -63,7 +63,11 @@
       "properties": {
         "width": { "type": "integer", "minimum": 800 },
         "height": { "type": "integer", "minimum": 600 },
-        "deviceScaleFactor": { "type": "number", "minimum": 1 }
+        "deviceScaleFactor": { "type": "number", "minimum": 1 },
+        "taskbarReservedHeight": { "type": "integer", "minimum": 24, "maximum": 80 },
+        "taskbarReservedWidth": { "type": "integer", "minimum": 0 },
+        "availTop": { "type": "integer", "minimum": 0 },
+        "availLeft": { "type": "integer", "minimum": 0 }
       }
     },
     "hardwareConcurrency": { "type": "integer", "minimum": 2 },
@@ -73,6 +77,25 @@
     "fontsSeed": { "type": "string", "minLength": 16 },
     "webglVendor": { "type": "string", "minLength": 1 },
     "webglRenderer": { "type": "string", "minLength": 1 },
+    "webglParamsProfile": {
+      "type": "string",
+      "enum": [
+        "win-d3d11-discrete",
+        "win-d3d11-integrated",
+        "mac-metal"
+      ]
+    },
+    "canvasDitherPreset": {
+      "type": "string",
+      "enum": [
+        "natural-v1",
+        "legacy-uniform"
+      ]
+    },
+    "fontProfileId": {
+      "type": "string",
+      "enum": ["win-10", "win-11"]
+    },
     "webrtcPolicy": {
       "type": "string",
       "enum": ["disable_non_proxied_udp", "default_public_interface_only"]

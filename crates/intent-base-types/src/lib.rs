@@ -9,6 +9,7 @@ pub mod bundle;
 pub mod error;
 pub mod pagination;
 pub mod persona;
+pub mod canvas_dither_presets_generated;
 pub mod profile;
 pub mod proxy;
 pub mod reports;
@@ -27,8 +28,8 @@ pub use bundle::{
 pub use error::ApiErrorBody;
 pub use pagination::ListQuery;
 pub use persona::{
-    PersonaConsistencyWarning, PersonaScreen, PersonaSummary, PersonaV1, UserAgentBrandVersion,
-    UserAgentMetadata, WebRtcPolicy,
+    PersonaConsistencyWarning, PersonaPreviewResponse, PersonaScreen, PersonaSummary, PersonaV1,
+    UserAgentBrandVersion, UserAgentMetadata, WebRtcPolicy,
 };
 pub use profile::{
     CreateProfileRequest, ProfileDetail, ProfileListResponse, ProfileSummary, UpdateProfileRequest,

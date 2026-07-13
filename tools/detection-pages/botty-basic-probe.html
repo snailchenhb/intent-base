@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>intent-base · botty basic probe (F-015 PR3)</title>
+  </head>
+  <body>
+    <h1>botty basic probe</h1>
+    <script>
+      function measureStackLimit() {
+        let depth = 0;
+        function recurse() {
+          depth += 1;
+          try {
+            recurse();
+          } catch {
+            // stack overflow expected
+          }
+        }
+        try {
+          recurse();
+        } catch {
+          // expected
+        }
+        return depth;
+      }
+
+      function measureRoundedAvgFps(durationMs = 2000) {
+        return new Promise((resolve) => {
+          const deltas = [];
+          let start = performance.now();
+          let last = start;
+          function tick(now) {
+            deltas.push(now - last);
+            last = now;
+            if (now - start >= durationMs) {
+              const avg =
+                deltas.length > 0
+                  ? deltas.reduce((a, b) => a + b, 0) / deltas.length
+                  : 0;
+              resolve(avg > 0 ? Math.round(1000 / avg) : 0);
+              return;
+            }
+            requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+        });
+      }
+
+      async function detectSwiftShader() {
+        try {
+          const canvas = document.createElement("canvas");
+          const gl =
+            canvas.getContext("webgl") ||
+            canvas.getContext("experimental-webgl");
+          if (!gl) return false;
+          const ext = gl.getExtension("WEBGL_debug_renderer_info");
+          if (!ext) return false;
+          const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+          return String(renderer).toLowerCase().includes("swiftshader");
+        } catch {
+          return false;
+        }
+      }
+
+      window.__intentBaseCollect = async () => {
+        const stackLimitA = measureStackLimit();
+        const stackLimitB = measureStackLimit();
+        const roundedAvgFps = await measureRoundedAvgFps(2000);
+        const swiftShader = await detectSwiftShader();
+
+        return {
+          stackLimitA,
+          stackLimitB,
+          roundedAvgFps,
+          swiftShader,
+          derived: {
+            stackLimitStable: stackLimitA === stackLimitB,
+            fpsInRange:
+              swiftShader || (roundedAvgFps >= 15 && roundedAvgFps <= 120),
+          },
+        };
+      };
+    </script>
+  </body>
+</html>

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>intent-base · screen / cssMedia probe (F-016)</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        line-height: 1.5;
+        background: #0b0e14;
+        color: #d8dee9;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      p.note {
+        margin: 0 0 20px;
+        color: #8a93a6;
+        font-size: 12px;
+        max-width: 920px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        max-width: 920px;
+        font-size: 13px;
+        margin-bottom: 24px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 12px;
+        border-bottom: 1px solid #1c2230;
+        vertical-align: top;
+      }
+      th {
+        color: #8a93a6;
+        font-weight: 600;
+        width: 260px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>intent-base · screen / cssMedia probe (F-016 PR4)</h1>
+    <p class="note">
+      CreepJS-equivalent screenQuery (device-width/height binary search),
+      matchMedia resolution, taskbar / window heuristics.
+    </p>
+    <table id="summary"></table>
+
+    <script>
+      function binarySearchDeviceWidth() {
+        let lo = 0;
+        let hi = 4096;
+        let ans = 0;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (matchMedia(`(device-width: ${mid}px)`).matches) {
+            ans = mid;
+            lo = mid + 1;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        return ans;
+      }
+
+      function binarySearchDeviceHeight() {
+        let lo = 0;
+        let hi = 4096;
+        let ans = 0;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (matchMedia(`(device-height: ${mid}px)`).matches) {
+            ans = mid;
+            lo = mid + 1;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        return ans;
+      }
+
+      function resolutionMatchesDpr(dpr) {
+        const rounded = Math.round(dpr * 100) / 100;
+        return matchMedia(`(resolution: ${rounded}dppx)`).matches;
+      }
+
+      function collectScreenMedia() {
+        const dpr = window.devicePixelRatio;
+        const screenWidth = screen.width;
+        const screenHeight = screen.height;
+        const availWidth = screen.availWidth;
+        const availHeight = screen.availHeight;
+        const deviceWidthQuery = binarySearchDeviceWidth();
+        const deviceHeightQuery = binarySearchDeviceHeight();
+        const directDeviceWidthMatch = matchMedia(
+          `(device-width: ${screenWidth}px)`,
+        ).matches;
+        const directDeviceHeightMatch = matchMedia(
+          `(device-height: ${screenHeight}px)`,
+        ).matches;
+        const noTaskbarTell =
+          availWidth === screenWidth && availHeight === screenHeight;
+        const hasVvpScreenRes = window.innerWidth === screenWidth;
+        const pdfViewerEnabled =
+          typeof navigator.pdfViewerEnabled === "boolean"
+            ? navigator.pdfViewerEnabled
+            : null;
+        const pluginCount = navigator.plugins ? navigator.plugins.length : 0;
+
+        const derived = {
+          deviceWidthQueryMatchScreen: deviceWidthQuery === screenWidth,
+          deviceHeightQueryMatchScreen: deviceHeightQuery === screenHeight,
+          directDeviceWidthMatchScreen: directDeviceWidthMatch === true,
+          directDeviceHeightMatchScreen: directDeviceHeightMatch === true,
+          resolutionMatchesDpr: resolutionMatchesDpr(dpr),
+          availHasTaskbarInset:
+            availHeight < screenHeight || availWidth < screenWidth,
+          noTaskbarTellFalse: !noTaskbarTell,
+          innerWidthLessThanScreen: window.innerWidth < screenWidth,
+          innerHeightLessThanScreen: window.innerHeight < screenHeight,
+          outerMinusInnerReasonable:
+            window.outerWidth - window.innerWidth >= 0 &&
+            window.outerWidth - window.innerWidth <= 200 &&
+            window.outerHeight - window.innerHeight >= 0 &&
+            window.outerHeight - window.innerHeight <= 200,
+          headlessPdfPluginsOk:
+            pdfViewerEnabled !== false && pluginCount > 0,
+        };
+
+        return {
+          screen: {
+            width: screenWidth,
+            height: screenHeight,
+            availWidth,
+            availHeight,
+            availTop: screen.availTop,
+            availLeft: screen.availLeft,
+            colorDepth: screen.colorDepth,
+            pixelDepth: screen.pixelDepth,
+          },
+          window: {
+            innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
+            outerWidth: window.outerWidth,
+            outerHeight: window.outerHeight,
+            devicePixelRatio: dpr,
+          },
+          cssMedia: {
+            deviceWidthQuery,
+            deviceHeightQuery,
+            directDeviceWidthMatch,
+            directDeviceHeightMatch,
+            resolutionMatchesDpr: derived.resolutionMatchesDpr,
+          },
+          headless: {
+            noTaskbarTell,
+            hasVvpScreenRes,
+            pdfViewerEnabled,
+            pluginCount,
+            webDriver: navigator.webdriver,
+          },
+          derived,
+        };
+      }
+
+      function renderSummary(data) {
+        const rows = Object.entries({
+          ...data.screen,
+          ...data.window,
+          ...data.cssMedia,
+          ...data.headless,
+          ...data.derived,
+        }).map(([k, v]) => `<tr><th>${k}</th><td>${JSON.stringify(v)}</td></tr>`);
+        document.getElementById("summary").innerHTML = rows.join("");
+      }
+
+      window.__intentBaseCollect = async function __intentBaseCollect() {
+        const data = collectScreenMedia();
+        renderSummary(data);
+        return data;
+      };
+
+      window.__intentBaseCollect();
+    </script>
+  </body>
+</html>

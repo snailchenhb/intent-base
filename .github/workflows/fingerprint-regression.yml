@@ -44,6 +44,12 @@ jobs:
         with:
           install-playwright: "true"
 
+      - name: Build detection-runner + validation
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          pnpm --filter @intent-base/detection-runner run build
+          pnpm --filter @intent-base/validation run build
+
       - name: Ensure Chromium
         if: steps.check.outputs.skip != 'true'
         run: ./tools/ci/ensure-chromium.ps1
@@ -60,6 +66,38 @@ jobs:
         if: steps.check.outputs.skip != 'true'
         run: ./tools/ci/run-f008-media.ps1
 
+      - name: F-009 canvas tampering
+        if: steps.check.outputs.skip != 'true'
+        run: ./tools/ci/run-verify-canvas.ps1
+
+      - name: F-014 WebGL
+        if: steps.check.outputs.skip != 'true'
+        run: ./tools/ci/run-verify-webgl.ps1
+
+      - name: PR7 fingerprintjs-local
+        if: steps.check.outputs.skip != 'true'
+        run: ./tools/ci/run-verify-fingerprintjs-local.ps1
+
+      - name: PR7 creepjs-stable
+        if: steps.check.outputs.skip != 'true'
+        run: ./tools/ci/run-verify-creepjs-stable.ps1
+
+      - name: PR7 botty-basic (nightly / schedule)
+        if: steps.check.outputs.skip != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: ./tools/ci/run-verify-botty-basic.ps1
+
+      - name: F-017 fonts
+        if: steps.check.outputs.skip != 'true'
+        run: ./tools/ci/run-verify-fonts.ps1
+
+      - name: F-011 client hints (nightly / schedule)
+        if: steps.check.outputs.skip != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: ./tools/ci/run-verify-client-hints.ps1
+
+      - name: F-013 geo/timezone (nightly / schedule)
+        if: steps.check.outputs.skip != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: ./tools/ci/run-verify-geo-timezone.ps1
+
       - name: Upload artifacts
         if: always() && steps.check.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
@@ -68,6 +106,14 @@ jobs:
           path: |
             validation/artifacts/regression/**
             validation/artifacts/f008-media/**
+            validation/artifacts/canvas-tampering/**
+            validation/artifacts/webgl/**
+            validation/artifacts/fingerprintjs-local/**
+            validation/artifacts/creepjs-stable/**
+            validation/artifacts/botty-basic/**
+            validation/artifacts/fonts/**
+            validation/artifacts/client-hints/**
+            validation/artifacts/geo-timezone/**
             runtime-ci/logs/**
           if-no-files-found: ignore
 

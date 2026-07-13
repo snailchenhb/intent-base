@@ -117,6 +117,19 @@ impl BrowserProcessManager {
         // regenerated deterministically from the seed; an unsupported future
         // schema version aborts the launch.
         let persona = self.ensure_persona_snapshot(&profile).await?;
+        let should_block = request.block_on_geo_mismatch.unwrap_or(false)
+            || std::env::var("INTENT_BASE_BLOCK_LAUNCH_ON_GEO_MISMATCH")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+        let acknowledged = request.acknowledge_geo_warnings.unwrap_or(false);
+        if should_block
+            && !acknowledged
+            && persona::consistency::persona_warnings_have_timezone_mismatch(&persona.warnings)
+        {
+            return Err(ServiceError::GeoTimezoneMismatch {
+                warnings: persona.warnings.clone(),
+            });
+        }
         tracing::info!(
             profile = %profile_id,
             persona_hash = %persona.persona_hash,
@@ -153,6 +166,7 @@ impl BrowserProcessManager {
             screen_width: persona.screen.width,
             screen_height: persona.screen.height,
             device_scale_factor: persona.screen.device_scale_factor,
+            taskbar_reserved_height: persona.screen.taskbar_reserved_height,
             primary_language: persona.locale.clone(),
         };
         let launch = match build_launch_args(
@@ -177,11 +191,18 @@ impl BrowserProcessManager {
         // stale port.
         devtools_port::remove_stale_port_file(&user_data);
 
-        let mut child = match Command::new(&chromium)
-            .args(&launch.args)
+        let mut cmd = Command::new(&chromium);
+        cmd.args(&launch.args)
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
+            .stderr(Stdio::piped());
+        // Child processes inherit ICU data via FD on Windows; cwd must be the
+        // Chromium install dir (same as chromium-launcher) or fresh profiles
+        // hit icu_util.cc FATAL ("Invalid file descriptor to ICU data").
+        if let Some(dir) = chromium.parent() {
+            cmd.current_dir(dir);
+        }
+
+        let mut child = match cmd.spawn()
         {
             Ok(child) => child,
             Err(err) => {
@@ -236,6 +257,8 @@ impl BrowserProcessManager {
             devtools_port: endpoint.port,
             user_data_path: profile.user_data_path.clone(),
             browser_log_path: log_path.display().to_string(),
+            warnings: persona.warnings.clone(),
+            persona_summary: Some(persona),
         };
 
         self.registry.insert(BrowserProcessHandle {

@@ -130,6 +130,26 @@ fn summarize_run(profile_id: &str, run_dir: &Path) -> Option<ReportIndexEntry> {
         })
         .unwrap_or_else(|| dir_mtime_iso(run_dir));
 
+    let preset = meta
+        .as_ref()
+        .and_then(|m| {
+            m.get("preset")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .or_else(|| {
+                    m.get("presets")
+                        .and_then(Value::as_array)
+                        .and_then(|arr| arr.first())
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                })
+        });
+
+    let timezone_aligned = meta
+        .as_ref()
+        .and_then(|m| m.get("timezoneAligned"))
+        .and_then(Value::as_bool);
+
     Some(ReportIndexEntry {
         id: run_id,
         profile_id: profile_id.to_string(),
@@ -142,6 +162,8 @@ fn summarize_run(profile_id: &str, run_dir: &Path) -> Option<ReportIndexEntry> {
         error_count,
         target_ok,
         target_total,
+        preset,
+        timezone_aligned,
     })
 }
 

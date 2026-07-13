@@ -36,7 +36,7 @@ export function ReportTrendChart({ reports, profileNames }: Props) {
                   key={r.id}
                   className={`trend-chart__bar trend-chart__bar--${r.status}`}
                   style={{ height: `${Math.max(8, (r.errorCount / maxErr) * 48 + 8)}px` }}
-                  title={`${r.suite} · ${r.createdAt} · errors=${r.errorCount}`}
+                  title={`${r.suite}${r.preset ? ` · ${r.preset}` : ""} · ${r.createdAt} · errors=${r.errorCount}${r.timezoneAligned != null ? ` · tz=${r.timezoneAligned ? "ok" : "mismatch"}` : ""}`}
                 />
               ))}
             </div>

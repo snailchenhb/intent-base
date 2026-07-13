@@ -171,11 +171,23 @@
         rendered.copyFromChannel(copied, 0);
         const copyHash = await sha256Hex(copied.slice().buffer);
 
+        const trap = new Float32Array(rendered.length);
+        trap[0] = 1006.19189453125;
+        trap[1] = -0.123456789;
+        rendered.copyToChannel(trap, 0);
+        const viaGet = rendered.getChannelData(0)[0];
+        const viaCopy = new Float32Array(2);
+        rendered.copyFromChannel(viaCopy, 0, 0);
+        const trapOk =
+          viaGet === trap[0] &&
+          viaCopy[0] === trap[0] &&
+          rendered.getChannelData(0)[1] === trap[1];
+
         const freq = new Float32Array(analyser.frequencyBinCount);
         analyser.getFloatFrequencyData(freq);
         const analyserHash = await sha256Hex(freq.slice().buffer);
 
-        return { channelHash, copyHash, analyserHash };
+        return { channelHash, copyHash, analyserHash, trapOk };
       }
 
       function isPrivateIp(token) {
@@ -240,6 +252,11 @@
           const a = await audioHashes();
           add("getChannelData() sha-256", a.channelHash);
           add("copyFromChannel() sha-256", a.copyHash);
+          add(
+            "copyToChannel trap round-trip",
+            a.trapOk ? "ok" : "FAIL",
+            a.trapOk ? "ok" : "bad",
+          );
           add("AnalyserNode float freq sha-256", a.analyserHash);
         } catch (e) {
           add("audio", "error: " + e, "bad");
@@ -334,6 +351,22 @@
         const channel = rendered.getChannelData(0);
         const channelHash = await sha256Hex(channel.slice().buffer);
 
+        const copied = new Float32Array(2048);
+        rendered.copyFromChannel(copied, 0);
+        const copyHash = await sha256Hex(copied.slice().buffer);
+
+        const trap = new Float32Array(rendered.length);
+        trap[0] = 1006.19189453125;
+        trap[1] = -0.123456789;
+        rendered.copyToChannel(trap, 0);
+        const viaGet = rendered.getChannelData(0)[0];
+        const viaCopy = new Float32Array(2);
+        rendered.copyFromChannel(viaCopy, 0, 0);
+        const copyToChannelTrapOk =
+          viaGet === trap[0] &&
+          viaCopy[0] === trap[0] &&
+          rendered.getChannelData(0)[1] === trap[1];
+
         const floatFreq = new Float32Array(analyser.frequencyBinCount);
         analyser.getFloatFrequencyData(floatFreq);
         const byteFreq = new Uint8Array(analyser.frequencyBinCount);
@@ -345,6 +378,8 @@
 
         return {
           channelHash,
+          copyHash,
+          copyToChannelTrapOk,
           analyserFloatFrequencyHash: await sha256Hex(floatFreq.slice().buffer),
           analyserByteFrequencyHash: await sha256Hex(byteFreq.slice().buffer),
           analyserFloatTimeDomainHash: await sha256Hex(floatTime.slice().buffer),

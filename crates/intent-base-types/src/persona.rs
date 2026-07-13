@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::proxy::ProxyGeo;
+
 /// Full fingerprint persona (schema v1). Mirrors `persona.json` on disk and the
 /// `schemas/persona.schema.v1.json` contract field-for-field. This is the stable
 /// input that stage 5 will hand to the Browser -> Renderer Mojo channel.
@@ -21,7 +23,20 @@ pub struct PersonaV1 {
     pub fonts_seed: String,
     pub webgl_vendor: String,
     pub webgl_renderer: String,
+    /// Deep-check GPU profile (`win-d3d11-discrete`, etc.); derived from renderer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webgl_params_profile: Option<String>,
+    /// Canvas dither preset (`natural-v1`, `legacy-uniform`); defaults when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub canvas_dither_preset: Option<String>,
+    /// Windows font table id (`win-10`, `win-11`); must match uaMetadata.platformVersion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_profile_id: Option<String>,
     pub webrtc_policy: WebRtcPolicy,
+}
+
+fn default_taskbar_reserved_height() -> u32 {
+    40
 }
 
 /// Logical screen geometry advertised to the page.
@@ -31,6 +46,18 @@ pub struct PersonaScreen {
     pub width: u32,
     pub height: u32,
     pub device_scale_factor: f32,
+    #[serde(default = "default_taskbar_reserved_height")]
+    pub taskbar_reserved_height: u32,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub taskbar_reserved_width: u32,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub avail_top: u32,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub avail_left: u32,
+}
+
+fn is_zero_u32(value: &u32) -> bool {
+    *value == 0
 }
 
 /// User-Agent Client Hints metadata, matching Chromium's
@@ -101,4 +128,15 @@ pub struct PersonaSummary {
 pub struct PersonaConsistencyWarning {
     pub code: String,
     pub message: String,
+}
+
+/// `GET /persona/preview` — current persona + proxy geo alignment hints.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonaPreviewResponse {
+    pub persona: PersonaV1,
+    pub suggested_timezone_id: Option<String>,
+    pub proxy_geo: Option<ProxyGeo>,
+    pub warnings: Vec<PersonaConsistencyWarning>,
+    pub timezone_aligned: bool,
 }

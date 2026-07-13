@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, getPersona, regeneratePersona } from "../api/client";
-import type { PersonaV1, ProfileStatus } from "../api/types";
+import { ApiError, getPersonaPreview, regeneratePersona } from "../api/client";
+import type {
+  PersonaConsistencyWarning,
+  PersonaPreviewResponse,
+  PersonaV1,
+  ProfileStatus,
+} from "../api/types";
 
 interface Props {
   profileId: string;
@@ -22,18 +27,20 @@ const WEBRTC_LABEL: Record<PersonaV1["webrtcPolicy"], string> = {
  */
 export function PersonaSummaryCard({ profileId, profileStatus, onClose }: Props) {
   const [state, setState] = useState<LoadState>("loading");
-  const [persona, setPersona] = useState<PersonaV1 | null>(null);
+  const [preview, setPreview] = useState<PersonaPreviewResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const canRegenerate = profileStatus === "stopped" || profileStatus === "failed";
+  const persona = preview?.persona ?? null;
+  const warnings = preview?.warnings ?? [];
 
   const load = useCallback(async () => {
     setState("loading");
     setErrorMessage(null);
     try {
-      const result = await getPersona(profileId);
-      setPersona(result);
+      const result = await getPersonaPreview(profileId);
+      setPreview(result);
       setState("loaded");
     } catch (err) {
       setState("error");
@@ -50,14 +57,18 @@ export function PersonaSummaryCard({ profileId, profileStatus, onClose }: Props)
     setErrorMessage(null);
     try {
       const result = await regeneratePersona(profileId);
-      setPersona(result);
-      setState("loaded");
+      setPreview((prev) =>
+        prev
+          ? { ...prev, persona: result, timezoneAligned: prev.timezoneAligned }
+          : null,
+      );
+      await load();
     } catch (err) {
       reportError(err, setErrorMessage);
     } finally {
       setBusy(false);
     }
-  }, [profileId]);
+  }, [profileId, load]);
 
   return (
     <div className="persona-card">
@@ -75,6 +86,19 @@ export function PersonaSummaryCard({ profileId, profileStatus, onClose }: Props)
       {state === "loaded" && persona && (
         <>
           {errorMessage && <p className="card__error">{errorMessage}</p>}
+          {warnings.length > 0 && (
+            <ul className="persona-card__warnings">
+              {warnings.map((w) => (
+                <WarningBadge key={w.code} warning={w} />
+              ))}
+            </ul>
+          )}
+          {!preview?.timezoneAligned && preview?.suggestedTimezoneId && (
+            <p className="muted">
+              建议时区：{preview.suggestedTimezoneId}
+              {preview.proxyGeo?.country ? ` (${preview.proxyGeo.country})` : ""}
+            </p>
+          )}
           <dl className="kv">
             <dt>User-Agent</dt>
             <dd className="kv__mono persona-card__ua">{persona.ua}</dd>
@@ -119,6 +143,17 @@ export function PersonaSummaryCard({ profileId, profileStatus, onClose }: Props)
         </>
       )}
     </div>
+  );
+}
+
+function WarningBadge({ warning }: { warning: PersonaConsistencyWarning }) {
+  const isTz =
+    warning.code === "TIMEZONE_PROXY_COUNTRY_MISMATCH" ||
+    warning.code === "MISSING_PROXY_GEO";
+  return (
+    <li className={`persona-card__warning ${isTz ? "persona-card__warning--tz" : ""}`}>
+      {warning.message}
+    </li>
   );
 }
 

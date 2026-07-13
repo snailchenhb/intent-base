@@ -21,12 +21,37 @@ pub struct PersonaLaunchView {
     pub screen_width: u32,
     pub screen_height: u32,
     pub device_scale_factor: f32,
-    /// BCP47 primary language (persona `languages[0]`), injected as `--lang`.
+    pub taskbar_reserved_height: u32,
     pub primary_language: String,
+}
+
+fn effective_taskbar_height(taskbar_reserved_height: u32) -> u32 {
+    if taskbar_reserved_height > 0 {
+        taskbar_reserved_height
+    } else {
+        40
+    }
+}
+
+fn compute_window_inner_size(
+    screen_width: u32,
+    screen_height: u32,
+    taskbar_reserved_height: u32,
+) -> (u32, u32) {
+    let taskbar = effective_taskbar_height(taskbar_reserved_height);
+    let avail_height = screen_height.saturating_sub(taskbar);
+    let inner_width = screen_width.saturating_sub(WINDOW_INNER_WIDTH_INSET).max(800);
+    let inner_height = avail_height.saturating_sub(WINDOW_INNER_HEIGHT_INSET).max(600);
+    (inner_width.min(screen_width), inner_height.min(avail_height))
 }
 
 /// Default window geometry used when a Profile has no persona snapshot yet.
 const DEFAULT_WINDOW_SIZE: &str = "--window-size=1280,800";
+
+/// Horizontal inset from persona screen width for the initial window inner width.
+const WINDOW_INNER_WIDTH_INSET: u32 = 16;
+/// Vertical inset from persona avail height for the initial window inner height.
+const WINDOW_INNER_HEIGHT_INSET: u32 = 8;
 
 /// Service-owned switch that points the patched Chromium build at the Profile's
 /// `persona.json` (stage 5 Browser -> Renderer persona Mojo channel). It is
@@ -106,9 +131,14 @@ pub fn build_launch_args(
 
     match persona {
         Some(persona) => {
+            let (inner_width, inner_height) = compute_window_inner_size(
+                persona.screen_width,
+                persona.screen_height,
+                persona.taskbar_reserved_height,
+            );
             args.push(format!(
                 "--window-size={},{}",
-                persona.screen_width, persona.screen_height
+                inner_width, inner_height
             ));
             args.push(format!(
                 "--force-device-scale-factor={}",
@@ -205,6 +235,7 @@ mod tests {
             screen_width: 1920,
             screen_height: 1080,
             device_scale_factor: 1.0,
+            taskbar_reserved_height: 40,
             primary_language: "en-GB".to_string(),
         }
     }
@@ -348,7 +379,7 @@ mod tests {
         let profile = sample_profile();
         let persona = sample_persona();
         let built = build_launch_args(&profile, Some(&persona), None, &[]).unwrap();
-        assert!(built.args.iter().any(|a| a == "--window-size=1920,1080"));
+        assert!(built.args.iter().any(|a| a == "--window-size=1904,1032"));
         assert!(built
             .args
             .iter()
@@ -364,6 +395,7 @@ mod tests {
             screen_width: 2560,
             screen_height: 1440,
             device_scale_factor: 1.25,
+            taskbar_reserved_height: 40,
             primary_language: "en-GB".to_string(),
         };
         let built = build_launch_args(&profile, Some(&persona), None, &[]).unwrap();

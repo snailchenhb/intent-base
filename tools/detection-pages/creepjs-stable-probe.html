@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>intent-base · creepjs stable probe (PR7)</title>
+  </head>
+  <body>
+    <h1>creepjs stable probe</h1>
+    <script>
+      async function sha256Hex(text) {
+        const data = new TextEncoder().encode(text);
+        const digest = await crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+
+      function isNative(fn) {
+        return typeof fn === "function" && String(fn).includes("[native code]");
+      }
+
+      function scanLieFlags() {
+        return {
+          ftp: !isNative(Function.prototype.toString),
+          gpNative: isNative(WebGLRenderingContext?.prototype?.getParameter),
+        };
+      }
+
+      function collectStableMain() {
+        return {
+          hardwareConcurrency: navigator.hardwareConcurrency,
+          deviceMemory: navigator.deviceMemory,
+          languages: navigator.languages ? Array.from(navigator.languages) : [],
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          screen: {
+            width: screen.width,
+            height: screen.height,
+            colorDepth: screen.colorDepth,
+          },
+          userAgent: navigator.userAgent,
+        };
+      }
+
+      function collectWorkerScope() {
+        return new Promise((resolve) => {
+          try {
+            const w = new Worker("creepjs-stable-worker.js");
+            const timer = setTimeout(() => {
+              w.terminate();
+              resolve({ error: "worker timeout", blocked: true });
+            }, 8000);
+            w.onmessage = (ev) => {
+              clearTimeout(timer);
+              w.terminate();
+              resolve(ev.data);
+            };
+            w.onerror = () => {
+              clearTimeout(timer);
+              w.terminate();
+              resolve({ error: "worker error", blocked: true });
+            };
+            w.postMessage("probe");
+          } catch (err) {
+            resolve({ error: String(err), blocked: true });
+          }
+        });
+      }
+
+      function buildBotHash(flags) {
+        const order = ["lws", "lpv", "ftp", "ofv", "elc", "elf", "wsb"];
+        const bits = {
+          lws: flags.liedWorkerScope ? "1" : "0",
+          lpv: flags.liedPlatformVersion ? "1" : "0",
+          ftp: flags.functionToStringProxy ? "1" : "0",
+          ofv: flags.outsideFeaturesVersion ? "1" : "0",
+          elc: flags.extremeLieCount ? "1" : "0",
+          elf: "0",
+          wsb: flags.workerScopeBlocked ? "1" : "0",
+        };
+        return {
+          bits,
+          pattern: order.map((k) => bits[k]).join(""),
+        };
+      }
+
+      window.__intentBaseCollect = async () => {
+        const lies = scanLieFlags();
+        const worker = await collectWorkerScope();
+        const main = collectStableMain();
+
+        const liedWorkerScope =
+          worker &&
+          !worker.error &&
+          !worker.blocked &&
+          (worker.hardwareConcurrency !== main.hardwareConcurrency ||
+            worker.deviceMemory !== main.deviceMemory);
+
+        const workerScopeBlocked = Boolean(worker?.blocked || worker?.error);
+
+        const botFlags = {
+          liedWorkerScope,
+          liedPlatformVersion: false,
+          functionToStringProxy: lies.ftp || !lies.gpNative,
+          outsideFeaturesVersion: false,
+          extremeLieCount: false,
+          workerScopeBlocked,
+        };
+
+        const stable = {
+          main,
+          worker: worker?.error ? null : worker,
+        };
+        const creepHash = await sha256Hex(JSON.stringify(stable));
+        const bot = buildBotHash(botFlags);
+
+        return {
+          stable,
+          creepHash,
+          bot,
+          derived: {
+            workerHcMemMatch:
+              worker &&
+              !worker.error &&
+              worker.hardwareConcurrency === main.hardwareConcurrency &&
+              worker.deviceMemory === main.deviceMemory,
+            botHashAllClear: bot.pattern === "0000000",
+          },
+        };
+      };
+    </script>
+  </body>
+</html>

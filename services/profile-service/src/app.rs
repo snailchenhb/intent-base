@@ -56,6 +56,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/profiles/:profile_id/status", get(browser::profile_status))
         .route("/profiles/:profile_id/persona", get(persona::get_persona))
         .route(
+            "/profiles/:profile_id/persona/preview",
+            get(persona::get_persona_preview),
+        )
+        .route(
             "/profiles/:profile_id/persona/regenerate",
             post(persona::regenerate_persona),
         )

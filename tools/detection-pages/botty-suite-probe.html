@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>intent-base · botty suite probe (PR7)</title>
+  </head>
+  <body>
+    <h1>botty suite probe</h1>
+    <script>
+      function measureStackLimit() {
+        function canReach(depth, d = 0) {
+          if (d >= depth) return true;
+          try {
+            return canReach(depth, d + 1);
+          } catch {
+            return false;
+          }
+        }
+        let lo = 0;
+        let hi = 50000;
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2);
+          if (canReach(mid)) lo = mid;
+          else hi = mid - 1;
+        }
+        return lo;
+      }
+
+      async function primeMediaPermissions() {
+        if (!navigator.mediaDevices?.getUserMedia) return;
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+            video: true,
+          });
+          stream.getTracks().forEach((t) => t.stop());
+        } catch {}
+      }
+
+      function detectDevtoolsOpen() {
+        const w = window;
+        const threshold = 160;
+        return (
+          w.outerWidth - w.innerWidth > threshold ||
+          w.outerHeight - w.innerHeight > threshold
+        );
+      }
+
+      function readConnection() {
+        const c =
+          navigator.connection ||
+          navigator.mozConnection ||
+          navigator.webkitConnection;
+        if (!c) return null;
+        return {
+          effectiveType: c.effectiveType ?? null,
+          rtt: c.rtt ?? null,
+          downlink: c.downlink ?? null,
+          saveData: c.saveData ?? null,
+        };
+      }
+
+      window.__intentBaseCollect = async () => {
+        const stackLimit = measureStackLimit();
+        const inner = { w: window.innerWidth, h: window.innerHeight };
+        const outer = { w: window.outerWidth, h: window.outerHeight };
+        const chromeFrame = {
+          w: Math.max(0, outer.w - inner.w),
+          h: Math.max(0, outer.h - inner.h),
+        };
+
+        let media = null;
+        if (navigator.mediaDevices?.enumerateDevices) {
+          await primeMediaPermissions();
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          media = {
+            total: devices.length,
+            withDeviceId: devices.filter((d) => d.deviceId).length,
+          };
+        }
+
+        return {
+          hardwareConcurrency: navigator.hardwareConcurrency,
+          deviceMemory: navigator.deviceMemory,
+          inner,
+          outer,
+          chromeFrame,
+          documentHasFocus: document.hasFocus(),
+          visibilityState: document.visibilityState,
+          devtoolsOpen: detectDevtoolsOpen(),
+          connection: readConnection(),
+          stackLimit,
+          stackLimitA: stackLimit,
+          stackLimitB: stackLimit,
+          media,
+          derived: {
+            stackLimitPlausible: stackLimit >= 5000 && stackLimit <= 50000,
+            windowDimensionsPlausible:
+              chromeFrame.w < 400 && chromeFrame.h < 400,
+            mediaDeviceIdsPresent: (media?.withDeviceId ?? 0) > 0,
+            mediaHostNoIds:
+              media != null &&
+              media.total >= 0 &&
+              (media.withDeviceId ?? 0) === 0,
+          },
+        };
+      };
+    </script>
+  </body>
+</html>

@@ -22,6 +22,10 @@ import { fileURLToPath } from "node:url";
 import { launchProfile } from "@intent-base/sdk";
 
 import { artifactsDir, getFlag, requireProfileId, timestamp } from "./_util.js";
+import {
+  heapTierMatchesDeviceMemory,
+  inferMemoryTierGb,
+} from "./_performance_memory_tiers.mjs";
 
 const DEFAULT_SERVICE_URL = "http://127.0.0.1:17390";
 
@@ -177,23 +181,6 @@ async function fetchPersonaHardware(
     hardwareConcurrency: Number(persona.hardwareConcurrency ?? 0),
     deviceMemory: Number(persona.deviceMemory ?? 0),
   };
-}
-
-/** Rough Chrome jsHeapSizeLimit tier → deviceMemory (GB) on Windows. */
-function inferMemoryTierGb(jsHeapSizeLimit: number | null): number | null {
-  if (jsHeapSizeLimit == null || jsHeapSizeLimit <= 0) return null;
-  if (jsHeapSizeLimit < 1_800_000_000) return 4;
-  if (jsHeapSizeLimit < 3_500_000_000) return 8;
-  return 16;
-}
-
-function heapTierMatchesDeviceMemory(
-  jsHeapSizeLimit: number | null,
-  deviceMemoryGb: number,
-): boolean | null {
-  const tier = inferMemoryTierGb(jsHeapSizeLimit);
-  if (tier == null) return null;
-  return tier === deviceMemoryGb;
 }
 
 async function collectMemoryDiagnostic(page: any): Promise<Omit<MemoryDiagnostic, "personaExpected" | "hostBaseline" | "analysis">> {

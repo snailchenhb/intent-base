@@ -4,6 +4,76 @@ All notable changes to intent-base are documented in this file.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+## [1.2.0] - 2026-07-13
+
+### Added — v1.2.0-rc2 内核指纹硬化 + 探针矩阵
+
+**PR1 WebGL 阶段 2（F-014）**
+
+- GPU profile 表 + extension 白名单 + shader precision / float params
+- `readPixels` 稀疏 dither（persona 稳定 render hash）
+- `webgl-deep-probe.html` + `verify_webgl.mjs`（含 CreepJS firewall gate）
+- `webgl_creepjs_firewall.mjs` strict HTML 门禁
+
+**PR2 Canvas 自然度（F-009）**
+
+- `natural-v1` dither preset（密度/边缘阈值调优）
+- CreepJS `getPixelMods` / low-entropy 路径 skip 规则
+- `verify_canvas_tampering.mjs` CreepJS mods + low-entropy gate
+
+**PR3 硬件深检（F-015）**
+
+- `performance.memory.jsHeapSizeLimit` persona tier 映射
+- `hardware-deep-probe.html` + `verify_hardware_deep.mjs`
+
+**PR4 Screen/cssMedia（F-016）**
+
+- taskbar avail 区域 + `matchMedia(device-*)` persona 一致
+- `screen-media-probe.html` + `verify_screen_media.mjs`
+
+**PR5 Fonts 首版（F-017）**
+
+- Win10/Win11 字体表 + FontCache / FontFace / LFA 同源 allowlist
+- `fonts-probe.html` + `verify_fonts.mjs`
+
+**PR6 F-013 产品化**
+
+- GeoIP → timezone 建议、启动前 geo 警告
+- `verify_geo_timezone.mjs` + `PILOT.md` + weekly 外部归档 harness
+
+**PR7 探针套件扩展**
+
+- `fingerprintjs-local` / `creepjs-stable` / `botty-basic` suites
+- `run_rc2_*` 脚本族 + CreepJS strict HTML sign-off（`run_rc2_creepjs_html.ps1`）
+- CI verify 脚本：`run-verify-{webgl,canvas,fonts,geo-timezone,...}.ps1`
+
+**F-010 Audio**
+
+- render-time commit + `copyToChannel` trap 一致性
+- `verify_audio_f010.mjs`
+
+**F-012 语言链 + Speech**
+
+- `f012_locale_verify.mjs`：Intl DisplayNames + Speech default voice gate
+- locale-probe 扩展 ICU 全链 + speech voices
+
+### Verified
+
+- rc2 L1 sweep + cross-seed regression exit 0
+- CreepJS strict HTML **11/11 PASS**（Canvas / Audio / WebGL / Intl / Timezone）
+- no-geo BrowserScan **100%**（`--skip-geo-gates`）
+
+### Changed
+
+- Profile Service / Desktop / SDK 版本同步至 **1.2.0**
+- persona schema：`fontProfileId`、`canvasDitherPreset`、`webglParamsProfile` 等 v1.2 字段
+
+### Note
+
+- **GA 阻塞**：geo 匹配代理 + BrowserScan L4 签署（authenticity ≥90%）待运营试点完成
+
 ## [1.1.0] - 2026-07-10
 
 ### Added — 检测风险迭代（F-009..F-014）

@@ -7,7 +7,9 @@ import type {
   ImportConflictStrategy,
   ImportPreviewResponse,
   ImportProfilesResponse,
+  LaunchProfileRequest,
   LaunchProfileResponse,
+  PersonaPreviewResponse,
   PersonaV1,
   ProfileBundleV1,
   ProfileDetail,
@@ -113,14 +115,23 @@ export function deleteProfile(profileId: string): Promise<void> {
 }
 
 export function launchProfile(
-  profileId: string
+  profileId: string,
+  options?: LaunchProfileRequest
 ): Promise<LaunchProfileResponse> {
   return request<LaunchProfileResponse>(
     `/profiles/${encodeURIComponent(profileId)}/launch`,
     {
       method: "POST",
-      body: JSON.stringify({}),
+      body: JSON.stringify(options ?? {}),
     }
+  );
+}
+
+export function getPersonaPreview(
+  profileId: string
+): Promise<PersonaPreviewResponse> {
+  return request<PersonaPreviewResponse>(
+    `/profiles/${encodeURIComponent(profileId)}/persona/preview`
   );
 }
 

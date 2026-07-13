@@ -30,6 +30,8 @@ import {
   startDetectionPagesServer,
   stopDetectionPagesServer,
 } from "./staticServer.js";
+import { loadPersona } from "./persona.js";
+import { enrichProbeData } from "./targetAsserts.js";
 
 export const RUNNER_VERSION = "0.1.0";
 
@@ -46,6 +48,8 @@ export interface RunOptions {
   keepOpen: boolean;
   detectionPagesDir?: string;
   reportsRoot?: string;
+  /** Extra fields merged into meta.json (PR6 weekly / dashboard). */
+  meta?: Record<string, unknown>;
 }
 
 export interface LaunchResultLike {
@@ -125,6 +129,7 @@ export async function runDetection(
 
   const pagesDir = options.detectionPagesDir ?? defaultDetectionPagesDir();
   const staticServer = await startDetectionPagesServer(pagesDir);
+  const persona = loadPersona(options.profileId);
 
   const targets = resolveTargets({
     suite: options.suite,
@@ -167,6 +172,13 @@ export async function runDetection(
             );
           }
         }
+      }
+
+      if (result.data !== null && target.kind === "local" && persona) {
+        result = {
+          ...result,
+          data: enrichProbeData(target.id, result.data, persona),
+        };
       }
 
       results.push(result);
@@ -212,6 +224,15 @@ export async function runDetection(
 
   const reportPath = writeReport(artifacts, report);
   artifacts.writeTextFile("summary.md", reportToMarkdown(report));
+
+  artifacts.writeJsonFile("meta.json", {
+    suite: options.suite,
+    presets: options.presets ?? [],
+    preset: options.presets?.[0] ?? null,
+    profileId: options.profileId,
+    createdAt: startedAt,
+    ...(options.meta ?? {}),
+  });
 
   let diff: ReportDiff | undefined;
   let diffPath: string | undefined;

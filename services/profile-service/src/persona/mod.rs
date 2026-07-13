@@ -5,8 +5,10 @@
 //! clock or a machine RNG. The full persona is written to `persona.json`; only a
 //! summary plus a stable `persona_hash` are mirrored into SQLite.
 
+pub mod canvas;
 pub mod consistency;
 pub mod distributions;
+pub mod fonts;
 pub mod generator;
 pub mod hash;
 pub mod migrate;

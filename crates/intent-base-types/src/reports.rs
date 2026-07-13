@@ -28,6 +28,10 @@ pub struct ReportIndexEntry {
     pub error_count: u32,
     pub target_ok: u32,
     pub target_total: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timezone_aligned: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

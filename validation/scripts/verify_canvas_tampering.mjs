@@ -210,6 +210,18 @@ async function main() {
         expected: true,
       },
       {
+        name: "derived.creepjsPixelModsClean",
+        ok: probe.derived?.creepjsPixelModsClean === true,
+        actual: probe.derived?.creepjsPixelModsClean,
+        expected: true,
+      },
+      {
+        name: "derived.creepjsLowEntropyKnown",
+        ok: probe.derived?.creepjsLowEntropyKnown === true,
+        actual: probe.derived?.creepjsLowEntropyKnown,
+        expected: true,
+      },
+      {
         name: "main.getImageDataHash present",
         ok:
           typeof probe.main?.getImageDataHash === "string" &&

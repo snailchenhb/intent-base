@@ -17,7 +17,9 @@ use crate::persona::distributions::{
 };
 use crate::persona::hash::hex_encode;
 use crate::persona::schema::PERSONA_SCHEMA_VERSION;
-use crate::persona::webgl::derive_webgl_identity;
+use crate::persona::canvas::default_canvas_dither_preset;
+use crate::persona::fonts::pick_font_profile;
+use crate::persona::webgl::{derive_webgl_identity, resolve_webgl_params_profile};
 
 /// Optional inputs that nudge (but never force) the derivation. Stage 4 only
 /// uses the proxy exit geo to prefer a same-region language/timezone.
@@ -48,9 +50,14 @@ impl PersonaGenerator {
         let canvas_noise_seed = derive_channel_seed(seed, "canvas");
         let audio_noise_seed = derive_channel_seed(seed, "audio");
         let fonts_seed = derive_channel_seed(seed, "fonts");
-        let ua_metadata = build_ua_metadata(&chrome_version);
+        let font_profile = pick_font_profile(base[5]);
+        let ua_metadata = build_ua_metadata(&chrome_version, font_profile.platform_version);
         let (webgl_vendor, webgl_renderer) =
             derive_webgl_identity(seed, &ua_metadata.platform);
+        let webgl_params_profile =
+            Some(resolve_webgl_params_profile(&webgl_renderer).to_string());
+        let canvas_dither_preset =
+            Some(default_canvas_dither_preset().to_string());
 
         let persona = PersonaV1 {
             schema_version: PERSONA_SCHEMA_VERSION,
@@ -64,6 +71,10 @@ impl PersonaGenerator {
                 width: screen.width,
                 height: screen.height,
                 device_scale_factor: screen.dpr,
+                taskbar_reserved_height: screen.taskbar_reserved_height,
+                taskbar_reserved_width: 0,
+                avail_top: 0,
+                avail_left: 0,
             },
             hardware_concurrency: cpu,
             device_memory: memory,
@@ -72,6 +83,9 @@ impl PersonaGenerator {
             fonts_seed,
             webgl_vendor,
             webgl_renderer,
+            webgl_params_profile,
+            canvas_dither_preset,
+            font_profile_id: Some(font_profile.id.to_string()),
             webrtc_policy: WebRtcPolicy::DisableNonProxiedUdp,
         };
 
@@ -137,12 +151,12 @@ fn build_ua(chrome: &ChromiumVersion) -> String {
     )
 }
 
-fn build_ua_metadata(chrome: &ChromiumVersion) -> UserAgentMetadata {
+fn build_ua_metadata(chrome: &ChromiumVersion, platform_version: &str) -> UserAgentMetadata {
     let major = chrome.major.to_string();
     let full = chrome.full.clone();
     UserAgentMetadata {
         platform: "Windows".to_string(),
-        platform_version: "10.0.0".to_string(),
+        platform_version: platform_version.to_string(),
         architecture: "x86".to_string(),
         bitness: "64".to_string(),
         mobile: false,
@@ -188,6 +202,7 @@ mod tests {
     use super::*;
     use crate::chromium_version::chrome_major_from_ua;
     use crate::persona::distributions::{CPU_VALUES, MEMORY_VALUES};
+    use crate::persona::fonts::{self, FONT_PROFILE_WIN_10, FONT_PROFILE_WIN_11};
     use crate::persona::hash::persona_hash;
 
     #[test]
@@ -255,8 +270,67 @@ mod tests {
             assert!(!p.webgl_vendor.is_empty());
             assert!(!p.webgl_renderer.is_empty());
             assert!(p.webgl_renderer.starts_with("ANGLE ("));
+            assert!(p.webgl_params_profile.is_some());
+            assert_eq!(
+                p.webgl_params_profile.as_deref(),
+                Some(crate::persona::webgl::resolve_webgl_params_profile(
+                    &p.webgl_renderer
+                ))
+            );
+            assert_eq!(
+                p.canvas_dither_preset.as_deref(),
+                Some(crate::persona::canvas::default_canvas_dither_preset())
+            );
+            assert!(p.font_profile_id.is_some());
+            fonts::validate_font_profile_chain(
+                p.font_profile_id.as_deref().unwrap(),
+                &p.ua_metadata.platform_version,
+            )
+            .unwrap();
             assert!(p.screen.width >= 800 && p.screen.height >= 600);
         }
+    }
+
+    #[test]
+    fn font_profile_split_is_seed_stable() {
+        let p = PersonaGenerator::generate("font-profile-seed", &PersonaHints::default()).unwrap();
+        let again =
+            PersonaGenerator::generate("font-profile-seed", &PersonaHints::default()).unwrap();
+        assert_eq!(p.font_profile_id, again.font_profile_id);
+        assert_eq!(
+            p.ua_metadata.platform_version,
+            again.ua_metadata.platform_version
+        );
+    }
+
+    #[test]
+    fn font_profile_distribution_has_both_classes() {
+        let mut saw_win10 = false;
+        let mut saw_win11 = false;
+        for i in 0..256 {
+            let p = PersonaGenerator::generate(&format!("fp-{i}"), &PersonaHints::default())
+                .unwrap();
+            match p.font_profile_id.as_deref() {
+                Some(FONT_PROFILE_WIN_10) => saw_win10 = true,
+                Some(FONT_PROFILE_WIN_11) => saw_win11 = true,
+                other => panic!("unexpected font profile {other:?}"),
+            }
+        }
+        assert!(saw_win10);
+        assert!(saw_win11);
+    }
+
+    #[test]
+    fn win11_persona_uses_platform_version_15() {
+        for i in 0..256 {
+            let p = PersonaGenerator::generate(&format!("fp-win11-{i}"), &PersonaHints::default())
+                .unwrap();
+            if p.font_profile_id.as_deref() == Some(FONT_PROFILE_WIN_11) {
+                assert_eq!(p.ua_metadata.platform_version, "15.0.0");
+                return;
+            }
+        }
+        panic!("no win-11 persona in sample");
     }
 
     #[test]

@@ -127,6 +127,10 @@ mod tests {
                 width: 1920,
                 height: 1080,
                 device_scale_factor: 1.0,
+                taskbar_reserved_height: 40,
+                taskbar_reserved_width: 0,
+                avail_top: 0,
+                avail_left: 0,
             },
             hardware_concurrency: 8,
             device_memory: 8,
@@ -135,6 +139,9 @@ mod tests {
             fonts_seed: "fonts-seed-16chars".to_string(),
             webgl_vendor: "Google Inc.".to_string(),
             webgl_renderer: "ANGLE (Intel)".to_string(),
+            webgl_params_profile: None,
+            canvas_dither_preset: None,
+            font_profile_id: None,
             webrtc_policy: WebRtcPolicy::DisableNonProxiedUdp,
         }
     }

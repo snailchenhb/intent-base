@@ -137,6 +137,140 @@
         return hist;
       }
 
+      function lsbBalanceScore(hist) {
+        const total = hist[0] + hist[1];
+        if (total === 0) return 0;
+        return Math.abs(hist[0] / total - 0.5);
+      }
+
+      function deltaHistogramAgainstFlat(data, flat = 128) {
+        const hist = { "-1": 0, "0": 0, "1": 0 };
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] === 0) continue;
+          for (let c = 0; c < 3; c++) {
+            const delta = data[i + c] - flat;
+            if (delta <= -1) hist["-1"]++;
+            else if (delta >= 1) hist["1"]++;
+            else hist["0"]++;
+          }
+        }
+        return hist;
+      }
+
+      async function creepjsLowEntropyProbe() {
+        const KNOWN_BLINK = [
+          "255255255255178178178255246246246255555555255",
+          "255255255255192192192255240240240255484848255",
+          "255255255255177177177255246246246255535353255",
+          "255255255255128128128255191191191255646464255",
+          "255255255255178178178255247247247255565656255",
+          "255255255255174174174255242242242255474747255",
+          "255255255255229229229255127127127255686868255",
+          "255255255255192192192255244244244255535353255",
+        ];
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        canvas.width = 2;
+        canvas.height = 2;
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(2, 2, 1, 1);
+        ctx.beginPath();
+        ctx.arc(0, 0, 2, 0, 1, true);
+        ctx.closePath();
+        ctx.fill();
+        const imageDataLowEntropy = ctx
+          .getImageData(0, 0, 2, 2)
+          .data.join("");
+        return {
+          imageDataLowEntropy,
+          knownBlinkMatch: KNOWN_BLINK.includes(imageDataLowEntropy),
+        };
+      }
+
+      async function creepjsGetPixelModsProbe() {
+        const len = 8;
+        const alpha = 255;
+        const options = { willReadFrequently: true, desynchronized: true };
+        const canvas1 = document.createElement("canvas");
+        const canvas2 = document.createElement("canvas");
+        const context1 = canvas1.getContext("2d", options);
+        const context2 = canvas2.getContext("2d", options);
+        if (!context1 || !context2) {
+          return { modsTriggered: true, error: "context blocked" };
+        }
+        canvas1.width = len;
+        canvas1.height = len;
+        canvas2.width = len;
+        canvas2.height = len;
+        const pattern1 = [];
+        const pattern2 = [];
+        for (let x = 0; x < len; x++) {
+          for (let y = 0; y < len; y++) {
+            const red = ~~(Math.random() * 256);
+            const green = ~~(Math.random() * 256);
+            const blue = ~~(Math.random() * 256);
+            const colors = `${red}, ${green}, ${blue}, ${alpha}`;
+            context1.fillStyle = `rgba(${colors})`;
+            context1.fillRect(x, y, 1, 1);
+            pattern1.push(colors);
+          }
+        }
+        for (let x = 0; x < len; x++) {
+          for (let y = 0; y < len; y++) {
+            const {
+              data: [red, green, blue, a],
+            } = context1.getImageData(x, y, 1, 1);
+            const colors = `${red}, ${green}, ${blue}, ${a}`;
+            context2.fillStyle = `rgba(${colors})`;
+            context2.fillRect(x, y, 1, 1);
+            pattern2.push(colors);
+          }
+        }
+        let pixelDiffs = 0;
+        for (let i = 0; i < pattern1.length; i++) {
+          if (pattern1[i] !== pattern2[i]) {
+            pixelDiffs++;
+          }
+        }
+        return {
+          modsTriggered: pixelDiffs > 0,
+          pixelDiffs,
+        };
+      }
+
+      async function creepjsModsProbe() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#cccccc";
+        ctx.fillRect(0, 0, 64, 64);
+        const x = 17;
+        const y = 23;
+        ctx.fillStyle = `rgb(${(x * 3) % 256},${(y * 5) % 256},${(x + y) % 256})`;
+        ctx.fillRect(x, y, 1, 1);
+        const direct = [...ctx.getImageData(x, y, 1, 1).data];
+        const copy = document.createElement("canvas");
+        copy.width = 64;
+        copy.height = 64;
+        copy.getContext("2d").drawImage(canvas, 0, 0);
+        const viaCopy = [
+          ...copy.getContext("2d").getImageData(x, y, 1, 1).data,
+        ];
+        const directSecond = [...ctx.getImageData(x, y, 1, 1).data];
+        const modsTriggered =
+          direct.join(",") !== viaCopy.join(",") ||
+          direct.join(",") !== directSecond.join(",");
+        return {
+          modsTriggered,
+          direct,
+          viaCopy,
+          directSecond,
+        };
+      }
+
       async function collectMainCanvas() {
         const canvas = document.createElement("canvas");
         const ctx = drawScene(canvas);
@@ -222,6 +356,10 @@
       window.__intentBaseCollect = async function () {
         const main = await collectMainCanvas();
         const worker = await collectWorkerCanvas();
+        const mods = await creepjsModsProbe();
+        const pixelMods = await creepjsGetPixelModsProbe();
+        const lowEntropy = await creepjsLowEntropyProbe();
+        const lsbHist = main.lsbHistogram ?? [];
         const derived = {
           doubleReadStable:
             main.getImageDataHash === main.getImageDataHashSecondRead,
@@ -233,8 +371,12 @@
             worker.ok === true &&
             main.getImageDataHash === worker.getImageDataHash,
           workerOk: worker.ok === true,
+          creepjsModsTriggered: mods.modsTriggered === true,
+          creepjsPixelModsClean: pixelMods.modsTriggered === false,
+          creepjsLowEntropyKnown: lowEntropy.knownBlinkMatch === true,
+          lsbBalanceScore: lsbBalanceScore(lsbHist),
         };
-        return { main, worker, derived };
+        return { main, worker, mods, pixelMods, lowEntropy, derived };
       };
     </script>
   </body>

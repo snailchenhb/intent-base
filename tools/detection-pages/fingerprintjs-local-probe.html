@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>intent-base · fingerprintjs local probe (PR7)</title>
+  </head>
+  <body>
+    <h1>fingerprintjs local probe</h1>
+    <script>
+      async function canvasHash() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 240;
+        canvas.height = 60;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return "error";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "#f60";
+        ctx.fillRect(100, 1, 62, 20);
+        ctx.fillStyle = "#069";
+        ctx.font = '11pt "Times New Roman"';
+        ctx.fillText("FingerprintJS local probe", 2, 15);
+        const data = canvas.toDataURL();
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(data),
+        );
+        return Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("")
+          .slice(0, 32);
+      }
+
+      function webglBasics() {
+        try {
+          const canvas = document.createElement("canvas");
+          const gl =
+            canvas.getContext("webgl") ||
+            canvas.getContext("experimental-webgl");
+          if (!gl) return { error: "no webgl" };
+          const ext = gl.getExtension("WEBGL_debug_renderer_info");
+          return {
+            vendor: gl.getParameter(gl.VENDOR),
+            renderer: gl.getParameter(gl.RENDERER),
+            vendorUnmasked: ext
+              ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)
+              : null,
+            rendererUnmasked: ext
+              ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+              : null,
+          };
+        } catch (err) {
+          return { error: String(err) };
+        }
+      }
+
+      window.__intentBaseCollect = async () => {
+        const components = {
+          platform: navigator.platform,
+          hardwareConcurrency: navigator.hardwareConcurrency,
+          deviceMemory: navigator.deviceMemory,
+          languages: navigator.languages ? Array.from(navigator.languages) : [],
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          userAgent: navigator.userAgent,
+          canvas: await canvasHash(),
+          webGlBasics: webglBasics(),
+          screenResolution: [screen.width, screen.height],
+          colorDepth: screen.colorDepth,
+          touchSupport: {
+            maxTouchPoints: navigator.maxTouchPoints,
+            touchEvent: "ontouchstart" in window,
+          },
+        };
+
+        const okCount = Object.values(components).filter(
+          (v) => v !== undefined && v !== null && v !== "error",
+        ).length;
+
+        return {
+          components,
+          okCount,
+          derived: {
+            componentsPresent: okCount >= 8,
+          },
+        };
+      };
+    </script>
+  </body>
+</html>

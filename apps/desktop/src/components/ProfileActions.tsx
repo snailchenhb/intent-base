@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { deleteProfile, launchProfile, stopProfile } from "../api/client";
+import { deleteProfile, launchProfile, stopProfile, ApiError } from "../api/client";
 import { formatError } from "../api/errors";
 import type { ProfileStatus, ProfileSummary } from "../api/types";
 import type { Navigate } from "../navigation";
@@ -35,13 +35,35 @@ export function ProfileActions({
   const transitioning =
     effectiveStatus === "starting" || effectiveStatus === "stopping";
 
-  const onLaunch = async () => {
+  const onLaunch = async (acknowledgeGeo = false) => {
     setBusy("launch");
     try {
-      await launchProfile(profile.id);
+      const res = await launchProfile(profile.id, {
+        acknowledgeGeoWarnings: acknowledgeGeo,
+      });
       notify({ kind: "success", message: `Profile 已启动 · ${profile.name}` });
+      const tzWarn = res.warnings?.find(
+        (w) => w.code === "TIMEZONE_PROXY_COUNTRY_MISMATCH"
+      );
+      if (tzWarn) {
+        notify({
+          kind: "warning",
+          message: `时区与代理不一致 · ${tzWarn.message}`,
+        });
+      }
     } catch (err) {
-      notify({ kind: "error", message: formatError(err) });
+      if (err instanceof ApiError && err.code === "GEO_TIMEZONE_MISMATCH" && !acknowledgeGeo) {
+        const ok = window.confirm(
+          `${err.message}\n\n仍要启动？BrowserScan 可能 -10%。`
+        );
+        if (ok) {
+          setBusy(null);
+          await onLaunch(true);
+          return;
+        }
+      } else {
+        notify({ kind: "error", message: formatError(err) });
+      }
     } finally {
       setBusy(null);
       await onChanged();

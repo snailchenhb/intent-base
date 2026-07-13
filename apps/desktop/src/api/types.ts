@@ -66,6 +66,24 @@ export interface ProfileListResponse {
   items: ProfileSummary[];
 }
 
+export interface PersonaConsistencyWarning {
+  code: string;
+  message: string;
+}
+
+export interface PersonaPreviewResponse {
+  persona: PersonaV1;
+  suggestedTimezoneId: string | null;
+  proxyGeo: ProxyGeo | null;
+  warnings: PersonaConsistencyWarning[];
+  timezoneAligned: boolean;
+}
+
+export interface LaunchProfileRequest {
+  blockOnGeoMismatch?: boolean;
+  acknowledgeGeoWarnings?: boolean;
+}
+
 export interface LaunchProfileResponse {
   profileId: string;
   status: ProfileStatus;
@@ -74,6 +92,7 @@ export interface LaunchProfileResponse {
   devtoolsPort: number;
   userDataPath: string;
   browserLogPath: string;
+  warnings?: PersonaConsistencyWarning[];
 }
 
 export interface StopProfileResponse {
@@ -153,6 +172,10 @@ export interface PersonaScreen {
   width: number;
   height: number;
   deviceScaleFactor: number;
+  taskbarReservedHeight?: number;
+  taskbarReservedWidth?: number;
+  availTop?: number;
+  availLeft?: number;
 }
 
 export interface UserAgentBrandVersion {
@@ -186,6 +209,8 @@ export interface PersonaV1 {
   fontsSeed: string;
   webglVendor: string;
   webglRenderer: string;
+  webglParamsProfile?: string;
+  canvasDitherPreset?: string;
   webrtcPolicy: WebRtcPolicy;
 }
 
@@ -252,6 +277,8 @@ export interface ReportIndexEntry {
   errorCount: number;
   targetOk: number;
   targetTotal: number;
+  preset?: string | null;
+  timezoneAligned?: boolean | null;
 }
 
 export interface ReportListResponse {
@@ -345,6 +372,10 @@ export type DetectionSuite =
   | "worker-webgl"
   | "fonts"
   | "hardware-deep"
+  | "webgl-deep"
+  | "fingerprintjs-local"
+  | "creepjs-stable"
+  | "botty-basic"
   | "client-hints"
   | "locale"
   | "p1-local"

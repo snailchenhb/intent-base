@@ -63,18 +63,35 @@
     </style>
   </head>
   <body>
-    <h1>intent-base · hardware deep probe (F-015)</h1>
+    <h1>intent-base · hardware deep probe (F-015 PR3)</h1>
     <p class="note">
-      Compare main vs dedicated worker hardwareConcurrency / deviceMemory. Both
-      must match persona.json; BrowserScan deep checks often read worker scope.
+      Main, dedicated worker, shared worker, and service worker must expose
+      matching hc/mem and jsHeapSizeLimit. Pass persona via query
+      ?hc=&amp;mem= for derived gates.
     </p>
+    <h2>Summary</h2>
+    <table id="summary"></table>
     <h2>Main thread</h2>
     <table id="main"></table>
     <h2>Dedicated worker</h2>
-    <table id="worker"></table>
+    <table id="dedicated"></table>
+    <h2>Shared worker</h2>
+    <table id="shared"></table>
+    <h2>Service worker</h2>
+    <table id="service"></table>
     <p id="match"></p>
 
     <script>
+      const INFER_TIER4_MAX = 1800000000;
+      const INFER_TIER8_MAX = 3500000000;
+
+      function inferMemoryTierGb(jsHeapSizeLimit) {
+        if (jsHeapSizeLimit == null || jsHeapSizeLimit <= 0) return null;
+        if (jsHeapSizeLimit < INFER_TIER4_MAX) return 4;
+        if (jsHeapSizeLimit < INFER_TIER8_MAX) return 8;
+        return 16;
+      }
+
       function collectHardware(scope) {
         const perf = scope.performance;
         const mem =
@@ -91,6 +108,24 @@
           maxTouchPoints: scope.navigator.maxTouchPoints,
           performanceMemory: mem,
         };
+      }
+
+      function heapLimitOf(snapshot) {
+        return snapshot?.performanceMemory?.jsHeapSizeLimit ?? null;
+      }
+
+      /** Chrome exposes performance.memory on Window only, not WorkerGlobalScope. */
+      function memoryExposed(snapshot) {
+        if (!snapshot || snapshot.error) return false;
+        return snapshot.performanceMemory != null;
+      }
+
+      function hcMemMatch(a, b) {
+        if (!a || !b || a.error || b.error) return null;
+        return (
+          a.hardwareConcurrency === b.hardwareConcurrency &&
+          a.deviceMemory === b.deviceMemory
+        );
       }
 
       function renderTable(tableId, obj) {
@@ -110,7 +145,7 @@
         }
       }
 
-      function collectWorkerHardware() {
+      function collectDedicatedWorkerHardware() {
         return new Promise((resolve, reject) => {
           const w = new Worker("./hardware-deep-worker.js");
           w.onmessage = (ev) => {
@@ -123,50 +158,189 @@
           };
           setTimeout(() => {
             w.terminate();
-            reject(new Error("worker hardware probe timeout"));
-          }, 5000);
+            reject(new Error("dedicated worker hardware probe timeout"));
+          }, 8000);
         });
       }
 
-      function fieldsMatch(main, worker) {
-        return (
-          main.hardwareConcurrency === worker.hardwareConcurrency &&
-          main.deviceMemory === worker.deviceMemory
-        );
+      function collectSharedWorkerHardware() {
+        if (typeof SharedWorker === "undefined") {
+          return Promise.resolve({ error: "SharedWorker unavailable" });
+        }
+        return new Promise((resolve, reject) => {
+          const w = new SharedWorker("./hardware-deep-shared-worker.js");
+          w.port.onmessage = (ev) => resolve(ev.data);
+          w.port.onerror = (err) => {
+            reject(err.message || String(err));
+          };
+          setTimeout(() => reject(new Error("shared worker timeout")), 8000);
+        }).catch((e) => ({ error: String(e) }));
+      }
+
+      async function collectServiceWorkerHardware() {
+        if (!("serviceWorker" in navigator)) {
+          return { error: "serviceWorker unavailable" };
+        }
+        try {
+          const reg = await navigator.serviceWorker.register(
+            "./hardware-deep-service-worker.js",
+            { scope: "./" },
+          );
+          await navigator.serviceWorker.ready;
+          const sw =
+            reg.active || reg.installing || reg.waiting;
+          if (!sw) {
+            return { error: "service worker not active" };
+          }
+          return await new Promise((resolve) => {
+            const ch = new MessageChannel();
+            ch.port1.onmessage = (ev) => resolve(ev.data);
+            sw.postMessage("collect", [ch.port2]);
+            setTimeout(
+              () => resolve({ error: "service worker timeout" }),
+              8000,
+            );
+          });
+        } catch (e) {
+          return { error: String(e) };
+        }
+      }
+
+      function buildDerived(main, dedicated, shared, service, personaExpected) {
+        const mainLimit = heapLimitOf(main);
+        const workerSnapshots = [dedicated, shared, service];
+        const performanceMemoryMainThreadOnly =
+          memoryExposed(main) &&
+          workerSnapshots.every((snap) => !memoryExposed(snap));
+
+        const limits = [
+          mainLimit,
+          heapLimitOf(dedicated),
+          heapLimitOf(shared),
+          heapLimitOf(service),
+        ].filter((v) => v != null);
+
+        const inferredTier = inferMemoryTierGb(mainLimit);
+        const heapTierMatch =
+          personaExpected.deviceMemory == null || inferredTier == null
+            ? null
+            : inferredTier === personaExpected.deviceMemory;
+
+        const mainWorkerHcMemMatch = hcMemMatch(main, dedicated);
+        const dedicatedLimit = heapLimitOf(dedicated);
+        const mainWorkerHeapMatch =
+          performanceMemoryMainThreadOnly ||
+          (mainLimit != null &&
+            dedicatedLimit != null &&
+            mainLimit === dedicatedLimit);
+
+        const allScopesHeapMatch =
+          performanceMemoryMainThreadOnly ||
+          (limits.length >= 2 && limits.every((v) => v === limits[0]));
+
+        const mainHcMatchesPersona =
+          personaExpected.hardwareConcurrency == null
+            ? null
+            : main.hardwareConcurrency === personaExpected.hardwareConcurrency;
+        const mainMemMatchesPersona =
+          personaExpected.deviceMemory == null
+            ? null
+            : main.deviceMemory === personaExpected.deviceMemory;
+
+        return {
+          mainHcMatchesPersona,
+          mainMemMatchesPersona,
+          dedicatedWorkerHcMemMatch: mainWorkerHcMemMatch,
+          sharedWorkerHcMemMatch: hcMemMatch(main, shared),
+          serviceWorkerHcMemMatch: hcMemMatch(main, service),
+          heapTierMatch,
+          mainWorkerHeapMatch,
+          allScopesHeapMatch,
+          performanceMemoryMainThreadOnly,
+          scopesWithHeapLimit: [
+            memoryExposed(main) ? "main" : null,
+            memoryExposed(dedicated) ? "dedicated" : null,
+            memoryExposed(shared) ? "shared" : null,
+            memoryExposed(service) ? "service" : null,
+          ].filter(Boolean),
+          inferredMemoryTierGb: inferredTier,
+          jsHeapSizeLimit: mainLimit,
+        };
       }
 
       window.__intentBaseCollect = async () => {
-        const main = collectHardware(self);
-        let worker;
-        let workerError = null;
-        try {
-          worker = await collectWorkerHardware();
-        } catch (e) {
-          workerError = String(e);
-          worker = null;
-        }
-        const result = {
-          main,
-          worker,
-          workerError,
-          mainWorkerMatch: worker ? fieldsMatch(main, worker) : null,
+        const params = new URLSearchParams(location.search);
+        const personaExpected = {
+          hardwareConcurrency: params.has("hc")
+            ? Number(params.get("hc"))
+            : null,
+          deviceMemory: params.has("mem") ? Number(params.get("mem")) : null,
         };
+
+        const main = collectHardware(self);
+        let dedicatedWorker = null;
+        let sharedWorker = null;
+        let serviceWorker = null;
+        const errors = [];
+
+        try {
+          dedicatedWorker = await collectDedicatedWorkerHardware();
+        } catch (e) {
+          errors.push(`dedicated: ${e}`);
+          dedicatedWorker = { error: String(e) };
+        }
+
+        sharedWorker = await collectSharedWorkerHardware();
+        serviceWorker = await collectServiceWorkerHardware();
+
+        const derived = buildDerived(
+          main,
+          dedicatedWorker,
+          sharedWorker,
+          serviceWorker,
+          personaExpected,
+        );
+
+        const result = {
+          personaExpected,
+          main,
+          dedicatedWorker,
+          sharedWorker,
+          serviceWorker,
+          errors,
+          derived,
+          // Legacy alias for older scripts.
+          worker: dedicatedWorker,
+          mainWorkerMatch: derived.dedicatedWorkerHcMemMatch,
+        };
+
+        renderTable("summary", { personaExpected, derived, errors });
         renderTable("main", result.main);
-        if (result.worker) {
-          renderTable("worker", result.worker);
-        } else {
-          renderTable("worker", { error: result.workerError ?? "unknown" });
-        }
+        renderTable(
+          "dedicated",
+          result.dedicatedWorker?.error
+            ? result.dedicatedWorker
+            : result.dedicatedWorker,
+        );
+        renderTable("shared", result.sharedWorker);
+        renderTable("service", result.serviceWorker);
+
         const el = document.getElementById("match");
-        if (result.mainWorkerMatch === true) {
+        if (derived.allScopesHeapMatch === true && derived.heapTierMatch === true) {
           el.className = "match-ok";
-          el.textContent = "main vs worker: MATCH (hc/mem)";
-        } else if (result.mainWorkerMatch === false) {
+          el.textContent = derived.performanceMemoryMainThreadOnly
+            ? "heap tier OK (performance.memory main-thread only — expected in Chrome)"
+            : "heap tier + all scopes: MATCH";
+        } else if (
+          derived.allScopesHeapMatch === false ||
+          derived.heapTierMatch === false
+        ) {
           el.className = "match-bad";
-          el.textContent = "main vs worker: MISMATCH (hc/mem leak?)";
+          el.textContent = "heap tier or scope mismatch (leak?)";
         } else {
-          el.textContent = "main vs worker: worker unavailable";
+          el.textContent = "partial / persona query not set";
         }
+
         return result;
       };
     </script>
