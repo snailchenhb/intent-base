@@ -32,15 +32,8 @@ reports/*
 !reports/samples/
 !reports/samples/**
 
-# Internal validation (artifacts local; scripts + ci config committed for monorepo)
-validation/*
-!validation/scripts/
-!validation/scripts/**
-!validation/ci/
-!validation/ci/**
-validation/artifacts/
-validation/**/node_modules/
-validation/scripts/dist/
+# Validation (local only — entire tree; do not commit)
+validation/
 
 # Env
 .env
@@ -59,6 +52,7 @@ __pycache__/
 kernel/
 
 # Editor / OS
+.cursor/
 .DS_Store
 .idea
 .vscode

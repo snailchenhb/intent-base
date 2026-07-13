@@ -1,7 +1,0 @@
-{
-  "repro4x4Seed": "f0f454904a6b4d4bb2a261d8546cc63f",
-  "repro4x4ProfileId": "profile_609336065e254ecb95841a5167fcd27d",
-  "expectedHardwareConcurrency": 4,
-  "expectedDeviceMemory": 4,
-  "artifactRun": "validation/artifacts/f015-diagnostic/2026-07-09T01-19-37"
-}
