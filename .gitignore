@@ -35,6 +35,10 @@ reports/*
 # Validation (local only — entire tree; do not commit)
 validation/
 
+# PR / audit / feature implementation docs (local only; user-facing docs stay tracked)
+docs/F*.md
+docs/PILOT.md
+
 # Env
 .env
 
